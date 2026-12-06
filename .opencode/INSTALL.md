@@ -126,7 +126,20 @@ Instead of `orchestrator` and `worker`, the [OpenCode Model Router](https://gith
    >
    > See the [recommended setup](https://github.com/marco-jardim/opencode-model-router#recommended-setup).
 
-3. Remove any `agent` model settings from the config. They belong to the `orchestrator + worker` setup. `general` inherits the mid-tier default, so it needs no separate model.
+3. Pick a preset and write the agent settings:
+
+   a. Ask the user which preset to use. The presets are `deepseek-flash-pro`, `glm-flash-deepseek-pro` and `glm-haiku-deepseek`. Recommend `deepseek-flash-pro` in the question.
+
+   b. Back up `~/.config/opencode/opencode-model-router.overrides.jsonc` to `~/.config/opencode/opencode-model-router.overrides.jsonc.bak`. Skip this if the source does not exist.
+
+   c. Copy `skills/routerai-monitor/opencode-model-router.overrides.jsonc` to `~/.config/opencode/opencode-model-router.overrides.jsonc`, then set `"activePreset"` to the chosen preset name.
+
+   d. Edit `~/.config/opencode/opencode.jsonc`, keeping the existing settings and comments:
+      - set the top-level `"model"` to the chosen preset's medium-tier model as `"routerai/<model>"`;
+      - set `agent.explore.model` to the fast-tier model (the key is `explore`);
+      - set `agent.general.model` to the medium-tier model.
+
+      Remove only agent entries for old orchestrator + worker agents if they conflict, and tell the user which ones you removed.
 
 4. Restart OpenCode, then check that the plugin is loaded:
 

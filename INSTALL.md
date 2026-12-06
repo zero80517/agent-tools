@@ -13,8 +13,8 @@ Do the steps once for each harness you use. You need Git.
 ## 1. Get this project
 
 ```bash
-git clone https://github.com/zero80517/agent-tools.git
-cd agent-tools
+git clone https://github.com/zero80517/agent-tools.git "${TMPDIR:-/tmp}/agent-tools"
+cd "${TMPDIR:-/tmp}/agent-tools"
 ```
 
 If you already have it, run `git pull` instead.
@@ -69,5 +69,11 @@ Or skip this step and use the [Model Router plugin](.opencode/INSTALL.md#model-r
 ## Finish
 
 Restart the harness so it loads the changes.
+
+Then delete the temporary clone, including `.git`:
+
+```powershell
+Remove-Item -Recurse -Force "$env:TEMP\agent-tools"
+```
 
 To update later, repeat steps 1, 2 and 4. External projects update as described in your harness file.
