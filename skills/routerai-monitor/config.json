@@ -17,6 +17,7 @@
   "pool_ceiling_rub": 500,
   "preset_provider": "routerai",
   "overrides_filename": "opencode-model-router.overrides.jsonc",
+  "display_flags": {"deepseek/deepseek-v3.2": "\ud83d\udca9"},
   "tier_order": ["fast", "medium", "heavy"],
   "tier_keywords": {
     "heavy": ["pro", "max", "ultra", "prime", "opus", "sol", "astra", "fable", "wonder", "r1", "reasoning", "thinking"],

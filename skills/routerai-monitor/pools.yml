@@ -34,3 +34,13 @@ pools:
     heavy:
       model: ~deepseek/deepseek-v4-pro-latest
       reasoning_effort: high
+  glm-haiku-deepseek:
+    fast:
+      model: ~z-ai/glm-flash-latest
+      reasoning_effort: low
+    medium:
+      model: ~anthropic/claude-haiku-latest
+      reasoning_effort: medium
+    heavy:
+      model: ~deepseek/deepseek-v4-pro-latest
+      reasoning_effort: high

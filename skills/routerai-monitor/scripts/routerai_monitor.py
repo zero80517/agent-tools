@@ -72,6 +72,17 @@ def load_config():
         return json.load(fh)
 
 
+def display_name(cfg, model_id, label=None):
+    """Human-facing name only: flag emoji + space + label (default: model id).
+
+    Flags come from config.json `display_flags`. Model ids used for storage,
+    pools, tiers and overrides are never changed.
+    """
+    flag = cfg.get("display_flags", {}).get(model_id)
+    text = model_id if label is None else label
+    return "%s %s" % (flag, text) if flag else text
+
+
 # ---------------------------------------------------------------------------
 # YAML subset parser (no PyYAML available)
 #
@@ -935,7 +946,7 @@ def print_shortlist(cfg, rows, cap):
         cands = sorted(by_vendor.get(vendor, []), key=lambda r: (-r["sum"], r["id"]))
         if not cands:
             continue
-        parts = ["%s %.2f [%s]" % (short_name(r["name"]), r["sum"],
+        parts = ["%s %.2f [%s]" % (display_name(cfg, r["id"], short_name(r["name"])), r["sum"],
                                    classify_model(cfg, r["id"], r["name"]))
                  for r in cands[:6]]
         print("    %-10s %s" % (vendor + ":", "; ".join(parts)))
@@ -1074,6 +1085,17 @@ def md_table(headers, rows):
 
 def fmt_money(value):
     return EM_DASH if value is None else "%.2f" % value
+
+
+def write_text_lf(path, text):
+    """Write UTF-8 text with LF newlines (Path.write_text newline= needs 3.12+).
+
+    `text` already holds "\\n" only; newline="" disables the platform translation a
+    plain text-mode write would apply, so Windows output stays byte-identical to
+    the Linux/3.12-written files.
+    """
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(text)
 
 
 def preset_models_cell(cfg, preset, meta):
@@ -1324,7 +1346,7 @@ def cmd_report(args):
             return EM_DASH
         info = cellinfo.get((tier, vendor))
         sumv = latest_sums.get(mid)
-        name = short_name(meta.get(mid, {}).get("name", mid))
+        name = display_name(cfg, mid, short_name(meta.get(mid, {}).get("name", mid)))
         if info is None:
             return "%s (%.2f)" % (name, sumv)
         return "%s (%.2f, #%d)" % (name, sumv, info["rank"])
@@ -1379,7 +1401,7 @@ def cmd_report(args):
             rank = info.get("rank")
             board = info.get("board", "text")
             out.append("- **%s** \u2014 %s \u2014 %.2f %s \u2014 %s board \u2014 Elo %s \u2014 #%s"
-                       % (tier, short_name(meta.get(mid, {}).get("name", mid)), sumv, RUB,
+                       % (tier, display_name(cfg, mid, short_name(meta.get(mid, {}).get("name", mid))), sumv, RUB,
                           board, ("%.1f" % rating) if rating is not None else EM_DASH,
                           rank if rank is not None else EM_DASH))
             for alt in info.get("alts", []):
@@ -1405,7 +1427,7 @@ def cmd_report(args):
         out.append("")
         for row in unranked:
             out.append("- %s \u2014 %.2f %s \u2014 %s \u2014 tier %s"
-                       % (row["id"], row["sum"], RUB, short_name(row["name"]),
+                       % (display_name(cfg, row["id"]), row["sum"], RUB, short_name(row["name"]),
                           classify_model(cfg, row["id"], row["name"])))
     else:
         out.append("None \u2014 every model under %.2f %s has an Arena row." % (cap, RUB))
@@ -1464,11 +1486,11 @@ def cmd_report(args):
         out.append("")
         out.append("### New selected models")
         out.append("")
-        out.append("\n".join("- %s" % mid for mid in new) if new else "- none")
+        out.append("\n".join("- %s" % display_name(cfg, mid) for mid in new) if new else "- none")
         out.append("")
         out.append("### Removed selected models")
         out.append("")
-        out.append("\n".join("- %s" % mid for mid in removed) if removed else "- none")
+        out.append("\n".join("- %s" % display_name(cfg, mid) for mid in removed) if removed else "- none")
         out.append("")
         out.append("### Price changes")
         out.append("")
@@ -1478,7 +1500,7 @@ def cmd_report(args):
                     continue
                 direction = "up" if newv > old else "down"
                 out.append("- `%s` %s: %.2f \u2192 %.2f (%s %.2f%%)"
-                           % (mid, dim, old, newv, direction, abs(pct)))
+                           % (display_name(cfg, mid), dim, old, newv, direction, abs(pct)))
         else:
             out.append("- none")
         out.append("")
@@ -1500,7 +1522,7 @@ def cmd_report(args):
         out.append("| --- | --- | --- | --- | --- |")
         for mid, dim, old_val, new_val, detected in reprice_rows:
             out.append("| %s | %s | %.2f | %.2f | %s |"
-                       % (mid, dim, old_val, new_val, detected))
+                       % (display_name(cfg, mid), dim, old_val, new_val, detected))
     else:
         out.append("None recorded.")
     out.append("")
@@ -1525,8 +1547,8 @@ def cmd_report(args):
                 # sum, not a median across every stored day.
                 sumv = latest_sums.get(mid)
                 sum_txt = "%.2f" % sumv if sumv is not None else EM_DASH
-                audit_rows.append([tier, vendor, src, mid,
-                                   short_name(meta.get(mid, {}).get("name", mid)), sum_txt,
+                audit_rows.append([tier, vendor, src, display_name(cfg, mid),
+                                   display_name(cfg, mid, short_name(meta.get(mid, {}).get("name", mid))), sum_txt,
                                    info.get("board", EM_DASH) if source.get((tier, vendor)) != "override" else EM_DASH,
                                    str(info["rank"]) if (info.get("rank") is not None
                                                          and source.get((tier, vendor)) != "override") else EM_DASH])
@@ -1572,7 +1594,7 @@ def cmd_report(args):
         for preset in violations:
             for tier, mid, sumv in preset.violations:
                 out.append("- `%s` tier %s: `%s` at %.2f %s"
-                           % (preset.name, tier, mid, sumv, RUB))
+                           % (preset.name, tier, display_name(cfg, mid), sumv, RUB))
     else:
         out.append("- Nothing to write: no complete preset.")
     out.append("")
@@ -1605,17 +1627,17 @@ def cmd_report(args):
     for mid in sorted(tiers_by_model):
         used = sorted(set(tiers_by_model[mid]))
         if len(used) > 1:
-            out.append("- Note: %s fills the %s cells." % (mid, ", ".join(used)))
+            out.append("- Note: %s fills the %s cells." % (display_name(cfg, mid), ", ".join(used)))
     out.append("")
 
     text = "\n".join(out) + "\n"
 
     outdir = REPORTS_DIR / day
     outdir.mkdir(parents=True, exist_ok=True)
-    (outdir / "report.md").write_text(text, encoding="utf-8", newline="\n")
+    write_text_lf(outdir / "report.md", text)
 
     if presets and not violations:
-        overrides_path.write_text(overrides_text, encoding="utf-8", newline="\n")
+        write_text_lf(overrides_path, overrides_text)
 
     sys.stdout.write(text)
     print("changes: %s" % ("none" if n_changes == 0 else str(n_changes)))
@@ -1842,7 +1864,7 @@ def preset_series(cfg, preset, series, meta, days):
         name = short_name(meta.get(mid, {}).get("name", mid))
         per_day = series.get(mid, {}).get("sum", {})
         points = [(d, per_day[d]) for d in days if d in per_day]
-        lines.append(("%s (%s)" % (name, "+".join(tiers)), vendor, points))
+        lines.append(("%s (%s)" % (display_name(cfg, mid, name), "+".join(tiers)), vendor, points))
     return lines
 
 
@@ -2246,7 +2268,7 @@ def cmd_chart(args):
         lines = preset_series(cfg, preset, series, meta, days)
         svg = render_chart_svg(cfg, "%s \u2014 sum price" % preset.name, lines, days)
         fname = "chart_%s.svg" % chart_slug(preset.name)
-        (outdir / fname).write_text(svg, encoding="utf-8", newline="\n")
+        write_text_lf(outdir / fname, svg)
         written.append(fname)
 
     data = chart_payload(cfg, day, days, presets, series, meta, scatter)
@@ -2262,8 +2284,7 @@ def cmd_chart(args):
         sections.append('<div class="legend" id="legend-%d"></div>' % idx)
         sections.append('<div class="host" id="host-%d"><div class="tip" id="tip-%d"></div></div>' % (idx, idx))
         sections.append('</section>')
-    (outdir / "charts.html").write_text(render_charts_html(cfg, data, sections),
-                                        encoding="utf-8", newline="\n")
+    write_text_lf(outdir / "charts.html", render_charts_html(cfg, data, sections))
     written.append("charts.html")
 
     con.close()
@@ -2439,7 +2460,7 @@ def cmd_tiers(args):
             if not mid:
                 continue
             any_cell = True
-            name = short_name(ctx["meta"].get(mid, {}).get("name", mid))
+            name = display_name(cfg, mid, short_name(ctx["meta"].get(mid, {}).get("name", mid)))
             print("  %-10s %s (%.2f) [%s]" % (vendor + ":", name, ctx["latest_sums"][mid],
                                               source.get((tier, vendor), "?")))
         if not any_cell:
@@ -2474,12 +2495,12 @@ def cmd_pools(args):
             info = preset.tiers[tier]
             if info["status"] == "ok":
                 print("  %-7s %s (%.2f) effort=%s"
-                      % (tier, info["resolved_id"], info["sum"],
+                      % (tier, display_name(cfg, info["resolved_id"]), info["sum"],
                          validate_effort(info["effort"]) or "-"))
             else:
                 print("  %-7s %s: %s" % (tier, info["status"], info.get("reason") or info["requested"]))
         for tier, mid, sumv in preset.violations:
-            print("  OVER CEILING: %s %s at %.2f" % (tier, mid, sumv))
+            print("  OVER CEILING: %s %s at %.2f" % (tier, display_name(cfg, mid), sumv))
         print("")
     ctx["con"].close()
     return 0
