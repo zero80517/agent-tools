@@ -47,7 +47,7 @@
 <text x="118.0" y="420.0" font-size="10" fill="#3859FF">GLM 5.3 Flash (fast)</text>
 <line x1="366.7" y1="416.5" x2="388.7" y2="416.5" stroke="#4D6BFE" stroke-width="1.8"/>
 <circle cx="377.7" cy="416.5" r="3.2" fill="#4D6BFE"/>
-<text x="394.7" y="420.0" font-size="10" fill="#4D6BFE">DeepSeek V3.2 (medium)</text>
+<text x="394.7" y="420.0" font-size="10" fill="#4D6BFE">💩 DeepSeek V3.2 (medium)</text>
 <line x1="643.3" y1="416.5" x2="665.3" y2="416.5" stroke="#4D6BFE" stroke-width="1.8"/>
 <circle cx="654.3" cy="416.5" r="3.2" fill="#4D6BFE"/>
 <text x="671.3" y="420.0" font-size="10" fill="#4D6BFE">DeepSeek V4 Pro 0813 (heavy)</text>

@@ -28,6 +28,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 | deepseek-flash-pro | fast: DeepSeek V4.1 Flash 1017 @low → medium: DeepSeek V4.1 Flash 1017 @medium → heavy: DeepSeek V4 Pro 0813 @high | 154.90 |
 | glm-haiku-deepseek | fast: GLM 5.3 Flash @low → medium: Claude Haiku 5.5 @medium → heavy: DeepSeek V4 Pro 0813 @high | 170.94 |
 | glm-flash-deepseek-pro | fast: GLM 5.3 Flash @low → medium: DeepSeek V3.2 @medium → heavy: DeepSeek V4 Pro 0813 @high | 175.28 |
+| glm-deepseek | fast: GLM 5.3 Flash @low → medium: GLM 5.3 @high → heavy: DeepSeek V4 Pro 0813 @high | 256.55 |
 
 > Price is the sum of the three tiers' sum prices. Every tier must stay at or below 500.00 ₽; a preset that breaks the ceiling is refused by `report` (the overrides file is not written) but still listed here.
 
@@ -250,6 +251,7 @@ Models under 500.00 ₽ with no Arena row — never eligible for a cell:
 - `charts.html` — interactive preset charts plus an **Elo vs price scatter** of the matrix picks (text-board points filled, webdev hollow, Pareto frontier over text-board points only).
 - Hover a point for its model; click a point to pin or unpin the name; click a legend entry to hide or show that model.
 - `chart_deepseek-flash-pro.svg` — static sum-price twin of `deepseek-flash-pro`.
+- `chart_glm-deepseek.svg` — static sum-price twin of `glm-deepseek`.
 - `chart_glm-flash-deepseek-pro.svg` — static sum-price twin of `glm-flash-deepseek-pro`.
 - `chart_glm-haiku-deepseek.svg` — static sum-price twin of `glm-haiku-deepseek`.
 
@@ -321,7 +323,7 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 ## Overrides file
 
 - Path: `opencode-model-router.overrides.jsonc` (skill root; rewrite of the same file every run)
-- Presets written: 3, cheapest first; `activePreset` = `deepseek-flash-pro` (154.90 ₽).
+- Presets written: 4, cheapest first; `activePreset` = `deepseek-flash-pro` (154.90 ₽).
 - The provider-registration snippet and the `effort` caveat are comments at the top of the file.
 
 ```jsonc
@@ -345,6 +347,8 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 
 // Required provider registration in opencode.jsonc:
 //   "deepseek/deepseek-v3.2": {}
+//   "z-ai/glm-5.3": {}
+//   "z-ai/glm-5.3-flash": {}
 //   "~anthropic/claude-haiku-latest": {}
 //   "~deepseek/deepseek-v4-flash-latest": {}
 //   "~deepseek/deepseek-v4-pro-latest": {}
@@ -368,6 +372,12 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
     "glm-flash-deepseek-pro": {
       "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/deepseek/deepseek-v3.2", "reasoning": { "effort": "medium" }, "costRatio": 3.9 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 4.96 }
+    },
+    // 256.55 ₽ per 1M tokens (17.77 fast + 150.64 medium + 88.14 heavy)
+    "glm-deepseek": {
+      "fast": { "model": "routerai/z-ai/glm-5.3-flash", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/z-ai/glm-5.3", "reasoning": { "effort": "high" }, "costRatio": 8.48 },
       "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 4.96 }
     }
   },
