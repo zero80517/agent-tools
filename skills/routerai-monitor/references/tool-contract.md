@@ -14,9 +14,14 @@ folder.
 | `endpoints <model_id>` | Print per-provider `pricing` / `variable_pricings`. Read-only, no DB write. | 0 ok; 2 = fetch/HTTP error. |
 | `tiers` | Print the matrix and each cell's source. **DB-only.** | 0 ok; 2 = no snapshots. |
 | `pools` | Print each preset, resolved tiers, effort and ceiling status. **DB-only.** | 0 ok; 2 = no snapshots. |
+| `apply <preset>` | Regenerate the live overrides file in `--opencode-dir` with that `activePreset` and patch `opencode.jsonc` (`model`, `agent.explore.model`, `agent.general.model`, missing `provider.routerai.models` keys). **DB-only.** | 0 ok; 2 = unknown preset / no snapshots; 3 = incomplete or over-ceiling preset; 4 = write/verification failure. |
 
-`tiers` and `pools` never hit the network — they read the last snapshot from the DB.
-(The previous `tiers` fetched; that is fixed.)
+`tiers`, `pools` and `apply` never hit the network — they read the last snapshot from
+the DB. (The previous `tiers` fetched; that is fixed.)
+
+The script stays a **single stdlib-only file**; the optional `scripts/test_apply.py`
+is a developer unittest file, not an installed module, and uses only the standard
+library. Run it with `python -m unittest discover -s scripts -p "test_apply.py"`.
 
 ## What `snapshot` stores
 
@@ -319,6 +324,32 @@ per-day. It is deterministic:
 
 When any preset violates `pool_ceiling_rub`, nothing is written, the report shows a
 **Refused** notice listing each offending tier, and `report` returns **3**.
+
+### `apply <preset>`: the live copy
+
+`report` only ever writes the skill-root file. To make a preset live you run
+`python scripts/routerai_monitor.py apply <preset>`, which:
+
+- Regenerates the **live** copy at `<opencode-dir>/opencode-model-router.overrides.jsonc`
+  (default `opencode-dir` = `~/.config/opencode`) with `activePreset` set to the named
+  preset. All complete, under-ceiling presets remain listed cheapest first; the header
+  line becomes `// Written by \`apply <name>\` to ~/.config/opencode/…` instead of the
+  `report` "Copy over …" line. The skill-root file is never touched.
+- Patches `<opencode-dir>/opencode.jsonc` in place, preserving comments and newlines:
+  `model` and `agent.general.model` ← `routerai/<medium requested ref>`,
+  `agent.explore.model` ← `routerai/<fast requested ref>` (the `requested` value from
+  `pools.yml`, not the resolved id).
+- Registers any missing `provider.routerai.models["<requested ref>"] = {}` keys.
+- Backs each changed file up to `<file>.bak` (overwritten each run) and writes with the
+  file's detected newline style and UTF-8 encoding.
+- Verifies the result by stripping comments/trailing commas and `json.loads`, then
+  restoring the `.bak` and returning **4** on mismatch.
+- `--dry-run` prints the unified diff of both files and writes nothing (exit 0).
+- Exit codes: **2** unknown preset / no snapshots, **3** incomplete or over-ceiling
+  preset (offending tiers printed), **4** write or verification failure.
+
+`apply` and `report` share `build_overrides_text()`; with `active=None` (the `report`
+path) its output is byte-identical to previous releases.
 
 ## Determinism contract
 

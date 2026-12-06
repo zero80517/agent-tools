@@ -2,6 +2,22 @@
 
 This project uses [Semantic Versioning](https://semver.org/). The current version is also in [VERSION](VERSION).
 
+## 0.3.1 - 2026-12-06
+
+### Added
+
+- **`routerai-monitor` apply**: `apply <preset>` makes a preset live by rewriting the overrides file and patching `opencode.jsonc`, with `--dry-run` and `--opencode-dir`; ships with `scripts/test_apply.py`
+- **`glm-deepseek` preset**: fourth Model Router preset in `pools.yml`
+
+### Changed
+
+- **`.opencode/INSTALL.md`**: preset setup now runs `apply` instead of hand-editing the overrides file and config, and lists presets from the skill instead of naming them inline
+- **routerai-monitor**: synced the skill with the local copy — `references/tool-contract.md`, `pools.yml` and generated `data/`/`reports/`
+
+### Fixed
+
+- **routerai-monitor SKILL.md**: the preset section claimed `deepseek-flash-pro` was the only shipped preset
+
 ## 0.3.0 - 2026-12-06
 
 ### Added

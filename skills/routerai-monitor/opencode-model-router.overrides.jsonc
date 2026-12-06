@@ -18,6 +18,8 @@
 
 // Required provider registration in opencode.jsonc:
 //   "deepseek/deepseek-v3.2": {}
+//   "z-ai/glm-5.3": {}
+//   "z-ai/glm-5.3-flash": {}
 //   "~anthropic/claude-haiku-latest": {}
 //   "~deepseek/deepseek-v4-flash-latest": {}
 //   "~deepseek/deepseek-v4-pro-latest": {}
@@ -41,6 +43,12 @@
     "glm-flash-deepseek-pro": {
       "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/deepseek/deepseek-v3.2", "reasoning": { "effort": "medium" }, "costRatio": 3.9 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 4.96 }
+    },
+    // 256.55 ₽ per 1M tokens (17.77 fast + 150.64 medium + 88.14 heavy)
+    "glm-deepseek": {
+      "fast": { "model": "routerai/z-ai/glm-5.3-flash", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/z-ai/glm-5.3", "reasoning": { "effort": "high" }, "costRatio": 8.48 },
       "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 4.96 }
     }
   },

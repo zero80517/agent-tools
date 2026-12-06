@@ -43,6 +43,7 @@ python scripts/routerai_monitor.py import <file.csv>
 python scripts/routerai_monitor.py endpoints <model_id>
 python scripts/routerai_monitor.py tiers
 python scripts/routerai_monitor.py pools
+python scripts/routerai_monitor.py apply <preset>
 ```
 
 - `snapshot` — fetch the catalogue and UPSERT one row per (day, model_id, dim) for
@@ -75,6 +76,11 @@ python scripts/routerai_monitor.py pools
   is fixed.)
 - `pools` — print each preset, its resolved model + price + effort per tier, and any
   `OVER CEILING` tier. **DB-only, no network.**
+- `apply <preset>` — make a preset live: regenerate the live overrides file in
+  `~/.config/opencode` with that `activePreset` and patch `opencode.jsonc` (`model`,
+  `agent.explore.model`, `agent.general.model`) plus any missing
+  `provider.routerai.models` keys, preserving comments and newlines. `--dry-run` prints
+  the diff; `--opencode-dir` overrides the target directory. **DB-only, no network.**
 
 ## What gets stored
 
@@ -144,13 +150,9 @@ python scripts/routerai_monitor.py pools
 
 - `pools.yml` holds one preset per block: **exactly one model per tier**, with
   `reasoning_effort: low | medium | high`.
-- The only shipped preset is `deepseek-flash-pro`:
-
-  | Tier | Model | Effort |
-  | --- | --- | --- |
-  | fast | `~deepseek/deepseek-v4-flash-latest` | `low` |
-  | medium | `~deepseek/deepseek-v4-flash-latest` | `medium` |
-  | heavy | `~deepseek/deepseek-v4-pro-latest` | `high` |
+- Run `python scripts/routerai_monitor.py pools` to list the shipped presets, each
+  with its resolved model, price and effort per tier. `report` refuses to write the
+  overrides file when any tier of a preset is over `pool_ceiling_rub`.
 
 - `report` turns every complete, under-ceiling preset into an entry in the overrides
   file, **cheapest total first**.
@@ -186,6 +188,52 @@ python scripts/routerai_monitor.py pools
 - A commented provider-registration snippet lists the `~…-latest` model ids you must
   register in `opencode.jsonc`. The report embeds the identical text in a ```jsonc
   block.
+
+## Applying a preset
+
+`python scripts/routerai_monitor.py apply <preset>` makes a preset live. It refuses
+unless the preset exists in `pools.yml`, is complete, and every tier is at or below
+`pool_ceiling_rub` (500 ₽), so it never writes a half-broken configuration.
+
+It writes **two** files, both under `--opencode-dir` (default
+`~/.config/opencode`):
+
+1. **The live overrides file** `<opencode-dir>/opencode-model-router.overrides.jsonc`
+   — regenerated with `"activePreset"` set to `<preset>`; every other complete,
+   under-ceiling preset stays listed, cheapest first, in the same text format.
+   The **skill-root** `opencode-model-router.overrides.jsonc` is written by `report`
+   only and is never touched by `apply`.
+2. **`<opencode-dir>/opencode.jsonc`** — patched in place, comments and formatting
+   preserved. From `pools.yml` `requested` refs (e.g.
+   `~deepseek/deepseek-v4-flash-latest`, not the concrete id):
+   - `model` ← `routerai/<medium requested ref>`
+   - `agent.explore.model` ← `routerai/<fast requested ref>`
+   - `agent.general.model` ← `routerai/<medium requested ref>`
+
+   Every `provider.routerai.models` key the preset needs (`"<requested ref>": {}`) is
+   added if missing. Do not write effort into `opencode.jsonc`; the `reasoning`
+   effort stays in the overrides file. Leave the `routerai` provider block and all
+   other keys unchanged.
+
+Behaviour:
+
+- `--dry-run` prints the unified diff of both files and writes nothing, exit **0**.
+- Each file that changes is backed up to `<file>.bak` (overwritten every run). The
+  file's existing newline style (CRLF vs LF) and UTF-8 encoding are preserved.
+- After editing it re-parses `opencode.jsonc` (comments/trailing commas stripped) and
+  asserts the three model values and the three `provider.routerai.models` keys; on
+  mismatch it restores the `.bak` and exits **4**.
+- Exit codes: **2** unknown preset or no snapshots in the DB (`run \`snapshot\`
+  first`), **3** incomplete or over-ceiling preset (each offending tier is printed),
+  **4** write/verification failure.
+
+### Manual fallback
+
+If you must do it by hand: copy the skill-root overrides file over the live one
+(back up the live file to `.bak` first), then edit the same three keys in
+`opencode.jsonc` — `model` and `agent.general.model` from the **medium** tier,
+`agent.explore.model` from the **fast** tier — as `routerai/<requested ref>`, and add
+any missing `provider.routerai.models` entries. `apply` does exactly this.
 
 ## THE EFFORT TRAP
 

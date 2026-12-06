@@ -126,20 +126,21 @@ Instead of `orchestrator` and `worker`, the [OpenCode Model Router](https://gith
    >
    > See the [recommended setup](https://github.com/marco-jardim/opencode-model-router#recommended-setup).
 
-3. Pick a preset and write the agent settings:
+3. Pick a preset and apply it:
 
-   a. Ask the user which preset to use. The presets are `deepseek-flash-pro`, `glm-flash-deepseek-pro` and `glm-haiku-deepseek`. Recommend `deepseek-flash-pro` in the question.
+   a. Ask the user which preset to use. List the available presets with `python scripts/routerai_monitor.py pools` from `skills/routerai-monitor/`, and recommend `deepseek-flash-pro` in the question.
 
-   b. Back up `~/.config/opencode/opencode-model-router.overrides.jsonc` to `~/.config/opencode/opencode-model-router.overrides.jsonc.bak`. Skip this if the source does not exist.
+   b. Preview the change, then apply it:
 
-   c. Copy `skills/routerai-monitor/opencode-model-router.overrides.jsonc` to `~/.config/opencode/opencode-model-router.overrides.jsonc`, then set `"activePreset"` to the chosen preset name.
+      ```bash
+      cd skills/routerai-monitor
+      python scripts/routerai_monitor.py apply <preset> --dry-run
+      python scripts/routerai_monitor.py apply <preset>
+      ```
 
-   d. Edit `~/.config/opencode/opencode.jsonc`, keeping the existing settings and comments:
-      - set the top-level `"model"` to the chosen preset's medium-tier model as `"routerai/<model>"`;
-      - set `agent.explore.model` to the fast-tier model (the key is `explore`);
-      - set `agent.general.model` to the medium-tier model.
+      `apply` backs up each file it changes to `.bak`, writes `~/.config/opencode/opencode-model-router.overrides.jsonc`, and patches `opencode.jsonc` in place (the top-level `model`, `agent.explore.model`, `agent.general.model`, and any missing `provider.routerai.models` keys), preserving comments.
 
-      Remove only agent entries for old orchestrator + worker agents if they conflict, and tell the user which ones you removed.
+      For the flags, exit codes and the by-hand path (including when you use `opencode.json` rather than `opencode.jsonc`), see [Applying a preset](../skills/routerai-monitor/SKILL.md#applying-a-preset).
 
 4. Restart OpenCode, then check that the plugin is loaded:
 

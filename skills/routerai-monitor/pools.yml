@@ -20,7 +20,7 @@ pools:
       reasoning_effort: low
     medium:
       model: ~deepseek/deepseek-v4-flash-latest
-      reasoning_effort: medium
+      reasoning_effort: high
     heavy:
       model: ~deepseek/deepseek-v4-pro-latest
       reasoning_effort: high
@@ -41,6 +41,16 @@ pools:
     medium:
       model: ~anthropic/claude-haiku-latest
       reasoning_effort: medium
+    heavy:
+      model: ~deepseek/deepseek-v4-pro-latest
+      reasoning_effort: high
+  glm-deepseek:
+    fast:
+      model: z-ai/glm-5.3-flash
+      reasoning_effort: low
+    medium:
+      model: z-ai/glm-5.3
+      reasoning_effort: high
     heavy:
       model: ~deepseek/deepseek-v4-pro-latest
       reasoning_effort: high
