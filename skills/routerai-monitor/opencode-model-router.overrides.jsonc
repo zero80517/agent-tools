@@ -17,9 +17,6 @@
 //
 
 // Required provider registration in opencode.jsonc:
-//   "deepseek/deepseek-v3.2": {}
-//   "z-ai/glm-5.3": {}
-//   "z-ai/glm-5.3-flash": {}
 //   "~anthropic/claude-haiku-latest": {}
 //   "~deepseek/deepseek-v4-flash-latest": {}
 //   "~deepseek/deepseek-v4-pro-latest": {}
@@ -27,10 +24,16 @@
 
 {
   "presets": {
+    // 139.29 ₽ per 1M tokens (17.77 fast + 33.38 medium + 88.14 heavy)
+    "glm-flash-ds-flash-pro": {
+      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1.88 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 4.96 }
+    },
     // 154.90 ₽ per 1M tokens (33.38 fast + 33.38 medium + 88.14 heavy)
     "deepseek-flash-pro": {
       "fast": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
-      "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "medium" }, "costRatio": 1 },
+      "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1 },
       "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 2.64 }
     },
     // 170.94 ₽ per 1M tokens (17.77 fast + 65.03 medium + 88.14 heavy)
@@ -38,19 +41,7 @@
       "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/~anthropic/claude-haiku-latest", "reasoning": { "effort": "medium" }, "costRatio": 3.66 },
       "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 4.96 }
-    },
-    // 175.28 ₽ per 1M tokens (17.77 fast + 69.37 medium + 88.14 heavy)
-    "glm-flash-deepseek-pro": {
-      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
-      "medium": { "model": "routerai/deepseek/deepseek-v3.2", "reasoning": { "effort": "medium" }, "costRatio": 3.9 },
-      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 4.96 }
-    },
-    // 256.55 ₽ per 1M tokens (17.77 fast + 150.64 medium + 88.14 heavy)
-    "glm-deepseek": {
-      "fast": { "model": "routerai/z-ai/glm-5.3-flash", "reasoning": { "effort": "low" }, "costRatio": 1 },
-      "medium": { "model": "routerai/z-ai/glm-5.3", "reasoning": { "effort": "high" }, "costRatio": 8.48 },
-      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 4.96 }
     }
   },
-  "activePreset": "deepseek-flash-pro"
+  "activePreset": "glm-flash-ds-flash-pro"
 }

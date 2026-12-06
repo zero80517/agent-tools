@@ -12,11 +12,34 @@
 #
 # The pool ceiling (config.json `pool_ceiling_rub`, 500 RUB per 1M tokens) is a
 # hard limit: a tier above it makes `report` refuse to write the overrides file.
+#
+# ── Escalation cost ceiling (read this before touching costCeiling) ─────────
+# The plugin does NOT compare a fast->heavy ratio. It keeps a CUMULATIVE budget
+# across the attempts of one ladder, and refuses the next rung when:
+#
+#     sum(costRatio of all attempts) > (costRatio of the FIRST attempt) * multiple
+#
+# (strict >, so landing exactly on the budget is allowed). Default multiple = 4,
+# set in the PLUGIN config under enforcement.escalate.costCeiling.multiple -
+# NOT in this file and NOT in the overrides file.
+#
+# Your agents start at medium (model = medium tier), so a medium->heavy climb
+# only needs (medium + heavy) / medium. That passes at the default 4 for every
+# preset here. A FULL fast->medium->heavy climb (the explore agent starts at
+# fast) needs (fast + medium + heavy) / fast - the last column:
+#
+#   preset                    costRatio (f:m:h)    med->heavy   full f->h   multiple needed
+#   glm-flash-ds-flash-pro    1 : 1.88 : 4.96      3.64 OK      7.84        8
+#   deepseek-flash-pro        1 : 1    : 2.64      3.64 OK      4.64        5
+#   glm-haiku-deepseek        1 : 3.66 : 4.96      2.35 OK      9.62        10
+#
+# Bottom line: leave multiple at 4 unless the explore agent must climb fast->heavy
+# in one task - then set 8 (for glm-flash-ds-flash-pro) or 10 (glm-haiku-deepseek).
 version: 1
 pools:
-  deepseek-flash-pro:
+  glm-flash-ds-flash-pro:
     fast:
-      model: ~deepseek/deepseek-v4-flash-latest
+      model: ~z-ai/glm-flash-latest
       reasoning_effort: low
     medium:
       model: ~deepseek/deepseek-v4-flash-latest
@@ -24,13 +47,13 @@ pools:
     heavy:
       model: ~deepseek/deepseek-v4-pro-latest
       reasoning_effort: high
-  glm-flash-deepseek-pro:
+  deepseek-flash-pro:
     fast:
-      model: ~z-ai/glm-flash-latest
+      model: ~deepseek/deepseek-v4-flash-latest
       reasoning_effort: low
     medium:
-      model: deepseek/deepseek-v3.2
-      reasoning_effort: medium
+      model: ~deepseek/deepseek-v4-flash-latest
+      reasoning_effort: high
     heavy:
       model: ~deepseek/deepseek-v4-pro-latest
       reasoning_effort: high
@@ -44,13 +67,4 @@ pools:
     heavy:
       model: ~deepseek/deepseek-v4-pro-latest
       reasoning_effort: high
-  glm-deepseek:
-    fast:
-      model: z-ai/glm-5.3-flash
-      reasoning_effort: low
-    medium:
-      model: z-ai/glm-5.3
-      reasoning_effort: high
-    heavy:
-      model: ~deepseek/deepseek-v4-pro-latest
-      reasoning_effort: high
+

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="476" viewBox="0 0 960 476" font-family="Segoe UI, Arial, sans-serif">
 <rect x="0" y="0" width="960" height="476" fill="#ffffff"/>
-<text x="90" y="34" font-size="20" font-weight="bold" fill="#222">glm-deepseek — sum price</text>
+<text x="90" y="34" font-size="20" font-weight="bold" fill="#222">glm-flash-ds-flash-pro — sum price</text>
 <line x1="90" y1="360.0" x2="920" y2="360.0" stroke="#e0e0e0" stroke-width="1"/>
 <text x="82" y="364.0" font-size="11" fill="#555" text-anchor="end">0</text>
 <line x1="90" y1="287.5" x2="920" y2="287.5" stroke="#e0e0e0" stroke-width="1"/>
@@ -29,11 +29,13 @@
 <text x="510.0" y="342.1" font-size="9" fill="#3859FF">17.8</text>
 <polygon points="920.0,343.4 916.4,349.9 923.6,349.9" fill="#3859FF"/>
 <text x="925.0" y="342.1" font-size="9" fill="#3859FF">17.8</text>
-<polyline fill="none" stroke="#3859FF" stroke-width="1.8" stroke-dasharray="2 2" points="505.0,250.8 920.0,250.8"/>
-<polygon points="505.0,247.1 501.4,253.5 508.6,253.5" fill="#3859FF"/>
-<text x="510.0" y="245.8" font-size="9" fill="#3859FF">150.6</text>
-<polygon points="920.0,247.1 916.4,253.5 923.6,253.5" fill="#3859FF"/>
-<text x="925.0" y="245.8" font-size="9" fill="#3859FF">150.6</text>
+<polyline fill="none" stroke="#4D6BFE" stroke-width="1.8" points="90.0,336.0 505.0,335.8 920.0,335.8"/>
+<circle cx="90.0" cy="336.0" r="3.2" fill="#4D6BFE"/>
+<text x="95.0" y="331.0" font-size="9" fill="#4D6BFE">33.2</text>
+<circle cx="505.0" cy="335.8" r="3.2" fill="#4D6BFE"/>
+<text x="510.0" y="330.8" font-size="9" fill="#4D6BFE">33.4</text>
+<circle cx="920.0" cy="335.8" r="3.2" fill="#4D6BFE"/>
+<text x="925.0" y="330.8" font-size="9" fill="#4D6BFE">33.4</text>
 <polyline fill="none" stroke="#4D6BFE" stroke-width="1.8" points="90.0,71.4 505.0,296.1 920.0,296.1"/>
 <circle cx="90.0" cy="71.4" r="3.2" fill="#4D6BFE"/>
 <text x="95.0" y="66.4" font-size="9" fill="#4D6BFE">398.0</text>
@@ -45,9 +47,9 @@
 <line x1="90.0" y1="416.5" x2="112.0" y2="416.5" stroke="#3859FF" stroke-width="1.8" stroke-dasharray="2 2"/>
 <polygon points="101.0,412.8 97.4,419.3 104.6,419.3" fill="#3859FF"/>
 <text x="118.0" y="420.0" font-size="10" fill="#3859FF">GLM 5.3 Flash (fast)</text>
-<line x1="366.7" y1="416.5" x2="388.7" y2="416.5" stroke="#3859FF" stroke-width="1.8" stroke-dasharray="2 2"/>
-<polygon points="377.7,412.8 374.0,419.3 381.3,419.3" fill="#3859FF"/>
-<text x="394.7" y="420.0" font-size="10" fill="#3859FF">GLM 5.3 (medium)</text>
+<line x1="366.7" y1="416.5" x2="388.7" y2="416.5" stroke="#4D6BFE" stroke-width="1.8"/>
+<circle cx="377.7" cy="416.5" r="3.2" fill="#4D6BFE"/>
+<text x="394.7" y="420.0" font-size="10" fill="#4D6BFE">DeepSeek V4.1 Flash 1017 (medium)</text>
 <line x1="643.3" y1="416.5" x2="665.3" y2="416.5" stroke="#4D6BFE" stroke-width="1.8"/>
 <circle cx="654.3" cy="416.5" r="3.2" fill="#4D6BFE"/>
 <text x="671.3" y="420.0" font-size="10" fill="#4D6BFE">DeepSeek V4 Pro 0813 (heavy)</text>
