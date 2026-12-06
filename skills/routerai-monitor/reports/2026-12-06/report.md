@@ -26,6 +26,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 | Preset | Models (fast → medium → heavy) | Price |
 |---|---|---|
 | deepseek-flash-pro | fast: DeepSeek V4.1 Flash 1017 @low → medium: DeepSeek V4.1 Flash 1017 @medium → heavy: DeepSeek V4 Pro 0813 @high | 154.90 |
+| glm-haiku-deepseek | fast: GLM 5.3 Flash @low → medium: Claude Haiku 5.5 @medium → heavy: DeepSeek V4 Pro 0813 @high | 170.94 |
 | glm-flash-deepseek-pro | fast: GLM 5.3 Flash @low → medium: DeepSeek V3.2 @medium → heavy: DeepSeek V4 Pro 0813 @high | 175.28 |
 
 > Price is the sum of the three tiers' sum prices. Every tier must stay at or below 500.00 ₽; a preset that breaks the ceiling is refused by `report` (the overrides file is not written) but still listed here.
@@ -35,7 +36,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 | Tier | Anthropic | OpenAI | DeepSeek | Kimi | Meta | Qwen | GLM | Google | MiniMax | xAI |
 |---|---|---|---|---|---|---|---|---|---|---|
 | fast | Claude Haiku 5.5 (65.03, #166) | GPT-6 Luna (65.03, #176) | DeepSeek V4.1 Flash (38.01, #42) | — | Muse Ember (65.03, #48) | Qwen3.8 Flash (67.20, #33) | GLM 5.3 Flash (17.77, #32) | Gemini 3.8 Flash (487.76, #11) | MiniMax M3.1 Flash (73.16, #49) | — |
-| medium | — | — | DeepSeek V3.2 (69.37, #110) | Kimi K2.7 Code (390.21, #87) | Muse Glimmer 30B (162.59, #177) | Qwen4 35B A3B (36.85, #56) | GLM 5.3 (150.64, #30) | — | MiniMax M3 (128.99, #104) | Grok 4.3 (447.12, #168) |
+| medium | — | — | 💩 DeepSeek V3.2 (69.37, #110) | Kimi K2.7 Code (390.21, #87) | Muse Glimmer 30B (162.59, #177) | Qwen4 35B A3B (31.43, #56) | GLM 5.3 (150.64, #30) | — | MiniMax M3 (128.99, #104) | Grok 4.3 (447.12, #168) |
 | heavy | — | — | DeepSeek V4 Pro 0813 (88.14, #53) | — | — | — | — | — | — | — |
 
 > Each cell is `model (sum, #rank)`. Sum is rounded once from the raw per-token prices. Full picks, Elo and priced alternatives are under `## Alternatives`.
@@ -68,9 +69,9 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 ### DeepSeek
 
 - **fast** — DeepSeek V4.1 Flash — 38.01 ₽ — text board — Elo 1462.8 — #42
-  - DeepSeek V4 Flash 0423 — 13.83 ₽ — Elo 1431.8 — #95 (text)
+  - DeepSeek V4 Flash 0423 — 12.68 ₽ — Elo 1431.8 — #95 (text)
 
-- **medium** — DeepSeek V3.2 — 69.37 ₽ — text board — Elo 1424.5 — #110
+- **medium** — 💩 DeepSeek V3.2 — 69.37 ₽ — text board — Elo 1424.5 — #110
 
 - **heavy** — DeepSeek V4 Pro 0813 — 88.14 ₽ — text board — Elo 1451.3 — #53
 
@@ -98,7 +99,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 
 - **fast** — Qwen3.8 Flash — 67.20 ₽ — webdev board — Elo 1625.2 — #33
 
-- **medium** — Qwen4 35B A3B — 36.85 ₽ — webdev board — Elo 1563.2 — #56
+- **medium** — Qwen4 35B A3B — 31.43 ₽ — webdev board — Elo 1563.2 — #56
   - Qwen3.8 27B — 83.83 ₽ — Elo 1437.7 — #85 (text)
   - Qwen3.5 397B A17B — 295.91 ₽ — Elo 1437.6 — #86 (text)
 
@@ -250,6 +251,7 @@ Models under 500.00 ₽ with no Arena row — never eligible for a cell:
 - Hover a point for its model; click a point to pin or unpin the name; click a legend entry to hide or show that model.
 - `chart_deepseek-flash-pro.svg` — static sum-price twin of `deepseek-flash-pro`.
 - `chart_glm-flash-deepseek-pro.svg` — static sum-price twin of `glm-flash-deepseek-pro`.
+- `chart_glm-haiku-deepseek.svg` — static sum-price twin of `glm-haiku-deepseek`.
 
 ## Changes since previous snapshot
 
@@ -265,11 +267,19 @@ Comparing **2026-12-05** → **2026-12-06**. Only models selected by a preset or
 
 ### Price changes
 
-- none
+- `qwen/qwen4-35b-a3b` output: 32.52 → 27.10 (down 16.67%)
+- `qwen/qwen4-35b-a3b` sum: 36.85 → 31.43 (down 14.71%)
 
 ## Intraday reprices (same day)
 
-None recorded.
+| model | dim | old ₽ | new ₽ | detected (UTC) |
+| --- | --- | --- | --- | --- |
+| deepseek/deepseek-v4-flash | sum | 13.83 | 12.68 | 2026-12-06T14:58:36Z |
+| deepseek/deepseek-v4-flash | input | 4.61 | 4.23 | 2026-12-06T14:58:36Z |
+| deepseek/deepseek-v4-flash | output | 9.22 | 8.46 | 2026-12-06T14:58:36Z |
+| deepseek/deepseek-v4-flash | cache_read | 0.92 | 0.85 | 2026-12-06T14:58:36Z |
+| qwen/qwen4-35b-a3b | sum | 36.85 | 31.43 | 2026-12-06T14:58:36Z |
+| qwen/qwen4-35b-a3b | output | 32.52 | 27.10 | 2026-12-06T14:58:36Z |
 
 ## Selection audit
 
@@ -289,10 +299,10 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 | fast | xAI | empty | — | — | — | — | — |
 | medium | Anthropic | empty | — | — | — | — | — |
 | medium | OpenAI | empty | — | — | — | — | — |
-| medium | DeepSeek | heuristic | deepseek/deepseek-v3.2 | DeepSeek V3.2 | 69.37 | text | 110 |
+| medium | DeepSeek | heuristic | 💩 deepseek/deepseek-v3.2 | 💩 DeepSeek V3.2 | 69.37 | text | 110 |
 | medium | Kimi | heuristic | moonshotai/kimi-k2.7-code | Kimi K2.7 Code | 390.21 | webdev | 87 |
 | medium | Meta | heuristic | meta/muse-glimmer-30b | Muse Glimmer 30B | 162.59 | text | 177 |
-| medium | Qwen | heuristic | qwen/qwen4-35b-a3b | Qwen4 35B A3B | 36.85 | webdev | 56 |
+| medium | Qwen | heuristic | qwen/qwen4-35b-a3b | Qwen4 35B A3B | 31.43 | webdev | 56 |
 | medium | GLM | heuristic | z-ai/glm-5.3 | GLM 5.3 | 150.64 | text | 30 |
 | medium | Google | empty | — | — | — | — | — |
 | medium | MiniMax | heuristic | minimax/minimax-m3 | MiniMax M3 | 128.99 | text | 104 |
@@ -311,7 +321,7 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 ## Overrides file
 
 - Path: `opencode-model-router.overrides.jsonc` (skill root; rewrite of the same file every run)
-- Presets written: 2, cheapest first; `activePreset` = `deepseek-flash-pro` (154.90 ₽).
+- Presets written: 3, cheapest first; `activePreset` = `deepseek-flash-pro` (154.90 ₽).
 - The provider-registration snippet and the `effort` caveat are comments at the top of the file.
 
 ```jsonc
@@ -335,6 +345,7 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 
 // Required provider registration in opencode.jsonc:
 //   "deepseek/deepseek-v3.2": {}
+//   "~anthropic/claude-haiku-latest": {}
 //   "~deepseek/deepseek-v4-flash-latest": {}
 //   "~deepseek/deepseek-v4-pro-latest": {}
 //   "~z-ai/glm-flash-latest": {}
@@ -346,6 +357,12 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
       "fast": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "medium" }, "costRatio": 1 },
       "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 2.64 }
+    },
+    // 170.94 ₽ per 1M tokens (17.77 fast + 65.03 medium + 88.14 heavy)
+    "glm-haiku-deepseek": {
+      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/~anthropic/claude-haiku-latest", "reasoning": { "effort": "medium" }, "costRatio": 3.66 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 4.96 }
     },
     // 175.28 ₽ per 1M tokens (17.77 fast + 69.37 medium + 88.14 heavy)
     "glm-flash-deepseek-pro": {
