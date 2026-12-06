@@ -1,0 +1,563 @@
+catalogue_id,arena_name,config,scale,rank,rating,effort,votes,publish_date,shared_name_count
+google/gemini-4-carbon,Gemini 4 Carbon (High),text,text,1,1538.873,high,4255,2026-11-22,1
+google/gemini-4-argon,Gemini 4 Argon (High),text,text,2,1527.671,high,28856,2026-11-22,1
+google/gemini-4-neon,Gemini 4 Neon (High),text,text,3,1522.89,high,5611,2026-11-22,1
+anthropic/claude-opus-5.5,Claude Opus 5.5 (High),text,text,4,1514.118,high,18959,2026-11-22,1
+,Claude Fable 5.1 (Max),text,text,5,1511.77,max,22920,2026-11-22,1
+anthropic/claude-opus-5,Claude Opus 5 (Max),text,text,6,1506.18,max,35495,2026-11-22,1
+meta/muse-wonder,Muse Wonder (Max),text,text,7,1503.662,max,17102,2026-11-22,1
+google/gemini-4-hydrogen,Gemini 4 Hydrogen (High),text,text,9,1502.145,high,4737,2026-11-22,1
+,Claude Opus 4.6 (High),text,text,10,1501.528,high,84109,2026-11-22,1
+google/gemini-3.8-flash,Gemini 3.8 Flash (High),text,text,11,1500.88,high,76031,2026-11-22,1
+meta/muse-spark-1.3,Muse Spark 1.3 (Max),text,text,13,1492.902,max,31093,2026-11-22,1
+,MiMo-V2.6-Pro,text,text,14,1492.87,,4047,2026-11-22,1
+,Claude Fable 5 (High),text,text,15,1491.755,high,45277,2026-11-22,1
+,Claude Opus 4.7 (High),text,text,16,1489.829,high,64030,2026-11-22,1
+google/gemini-3.7-flash,Gemini 3.7 Flash (High),text,text,17,1489.14,high,33059,2026-11-22,1
+qwen/qwen3.8-max,Qwen3.8-Max,text,text,18,1484.914,,41147,2026-11-22,1
+,Muse Spark 1.2 (xHigh),text,text,19,1483.517,xhigh,18973,2026-11-22,1
+,Gemini 3.5 Flash (High),text,text,21,1482.81,high,47406,2026-11-22,1
+google/gemini-3.1-pro-preview,Gemini 3.1 Pro Preview,text,text,22,1480.005,,131773,2026-11-22,1
+,Gemini 3 Pro,text,text,23,1479.732,,41794,2026-11-22,1
+google/gemini-3.6-flash,Gemini 3.6 Flash (High),text,text,24,1479.297,high,35239,2026-11-22,1
+,Muse Spark 1.1,text,text,25,1479.18,,45294,2026-11-22,1
+anthropic/claude-fable-5.2,Claude Fable 5.2 (Max),text,text,27,1477.224,max,5842,2026-11-22,1
+moonshotai/kimi-k3,Kimi K3 (Max),text,text,28,1474.776,max,45111,2026-11-22,1
+,Qwen3.7-Max-Preview,text,text,29,1474.75,,3888,2026-11-22,1
+z-ai/glm-5.3,GLM-5.3 (Max),text,text,30,1474.572,max,35486,2026-11-22,1
+meta/muse-spark,Muse Spark,text,text,31,1474.418,,13959,2026-11-22,1
+z-ai/glm-5.3-flash,GLM-5.3-Flash,text,text,32,1471.74,,57426,2026-11-22,1
+,Qwen3.5-Max-Preview,text,text,33,1471.035,,22356,2026-11-22,1
+,GPT-5.5 (High),text,text,34,1470.978,high,68052,2026-11-22,1
+,GLM-5.2 (Max),text,text,35,1469.503,max,53923,2026-11-22,1
+anthropic/claude-sonnet-5.5,Claude Sonnet 5.5 (xHigh),text,text,36,1469.361,xhigh,17616,2026-11-22,1
+openai/gpt-5.4,GPT-5.4 (High),text,text,37,1468.833,high,63892,2026-11-22,1
+,ERNIE 5.1,text,text,38,1468.045,,38911,2026-11-22,1
+,Gemini 3 Flash,text,text,40,1465.937,,31096,2026-11-22,1
+,MiMo-V2.5-Pro,text,text,41,1463.926,,76445,2026-11-22,1
+,DeepSeek-V4.1-Flash-20260910 (Max),text,text,42,1462.786,max,13471,2026-11-22,1
+z-ai/glm-5.1,GLM-5.1,text,text,43,1462.281,,66739,2026-11-22,1
+,Claude Opus 4.8 (High),text,text,44,1461.521,high,62886,2026-11-22,1
+moonshotai/kimi-k3.1-pro,Kimi K3.1 Pro (Max),text,text,45,1458.934,max,7378,2026-11-22,1
+,Gemini 2.5 Pro,text,text,46,1457.836,,124637,2026-11-22,1
+,Claude Sonnet 4.6,text,text,47,1457.722,,69770,2026-11-22,1
+openai/gpt-5.6-sol,GPT-5.6 Sol (xHigh),text,text,48,1457.405,xhigh,43730,2026-11-22,1
+moonshotai/kimi-k2.6,Kimi K2.6,text,text,49,1455.517,,39419,2026-11-22,1
+,Qwen3.7-Plus,text,text,50,1454.369,,41156,2026-11-22,1
+,DeepSeek-V4-Pro,text,text,53,1451.348,,56644,2026-11-22,1
+,"Grok 4.20 Beta (Reasoning, 0309)",text,text,54,1451.298,,65514,2026-11-22,1
+,Grok 4.20 Multi-Agent Beta (0309),text,text,55,1451.037,,64036,2026-11-22,1
+,Claude Opus 4.5 (20251101),text,text,56,1450.786,,72158,2026-11-22,1
+,MiMo-V2.6-Flash,text,text,57,1450.329,,30312,2026-11-22,1
+openai/gpt-5.6-terra,GPT-5.6 Terra (xHigh),text,text,58,1448.922,xhigh,48549,2026-11-22,1
+,amazon-nova-experimental-chat (26-02-10),text,text,59,1448.769,,3498,2026-11-22,1
+,Dola Seed 2.0 Pro,text,text,60,1448.668,,77965,2026-11-22,1
+,"Claude Opus 4.5 (High, 32K, 20251101)",text,text,61,1448.21,,37227,2026-11-22,1
+x-ai/grok-4.5,Grok 4.5,text,text,62,1447.872,,38965,2026-11-22,1
+,Qwen3.6-Max-Preview,text,text,63,1446.345,,5370,2026-11-22,1
+,GLM-5,text,text,64,1445.928,,28916,2026-11-22,1
+,GPT-6.1 Sol (Max),text,text,65,1445.734,max,16525,2026-11-22,1
+,NVIDIA-Nemotron-3-Ultra-550B-A55B (NVFP4),text,text,66,1445.576,,11354,2026-11-22,1
+,DeepSeek-V4-Pro Preview (High),text,text,67,1445.003,high,54019,2026-11-22,1
+,Kimi K2.5 (Thinking),text,text,68,1444.703,thinking,73597,2026-11-22,1
+,Grok 4.20 Beta 1,text,text,69,1444.632,,27570,2026-11-22,1
+,"DeepSeek-V4-Pro (High, 20260813)",text,text,70,1444.561,,9529,2026-11-22,1
+,ERNIE 5.0 (0110),text,text,71,1444.173,,36106,2026-11-22,1
+,Inkling,text,text,72,1443.995,,55011,2026-11-22,1
+,Step 5 Preview,text,text,73,1443.804,,12270,2026-11-22,1
+,Gemma 4 31B,text,text,74,1442.896,,6118,2026-11-22,1
+,ERNIE-5.0-Preview (1203),text,text,75,1442.608,,9738,2026-11-22,1
+,GPT-5.1 (High),text,text,76,1442.472,high,41354,2026-11-22,1
+anthropic/claude-sonnet-5,Claude Sonnet 5 (High),text,text,78,1441.672,high,52744,2026-11-22,1
+openai/gpt-6-astra,GPT-6 Astra (Max),text,text,79,1441.087,max,21568,2026-11-22,1
+,Hy3,text,text,80,1440.25,,16292,2026-11-22,1
+,GLM-4.6,text,text,81,1440.204,,35630,2026-11-22,1
+,Qwen3-Max-Preview,text,text,82,1439.164,,27286,2026-11-22,1
+,Claude Sonnet 4.5 (20250929),text,text,83,1438.478,,81948,2026-11-22,1
+,GPT-5.2 Chat (20260210),text,text,84,1438.218,,35578,2026-11-22,1
+qwen/qwen3.8-27b,Qwen3.8-27B,text,text,85,1437.705,,37444,2026-11-22,1
+qwen/qwen3.5-397b-a17b,Qwen3.5-397B-A17B,text,text,86,1437.595,,97273,2026-11-22,1
+,Grok 4.1 (Thinking),text,text,87,1436.724,thinking,65914,2026-11-22,1
+,MiMo-V2-Pro,text,text,88,1436.347,,25142,2026-11-22,1
+,Qwen3.6-Plus,text,text,90,1436.125,,47420,2026-11-22,1
+,GLM-4.7,text,text,91,1435.394,,12151,2026-11-22,1
+,Gemini 3.5 Flash-Lite,text,text,92,1434.967,,34934,2026-11-22,1
+,"Claude Sonnet 4.5 (High, 32K, 20250929)",text,text,93,1434.215,,83194,2026-11-22,1
+,Gemma 4 26B A4B,text,text,94,1434.178,,6060,2026-11-22,1
+deepseek/deepseek-v4-flash,DeepSeek-V4-Flash,text,text,95,1431.809,,51186,2026-11-22,1
+openai/gpt-5.6-luna,GPT-5.6 Luna (xHigh),text,text,96,1430.864,xhigh,40411,2026-11-22,1
+,GLM-4.5,text,text,97,1430.253,,23738,2026-11-22,1
+x-ai/grok-4.6,Grok 4.6 (High),text,text,98,1430.102,high,34413,2026-11-22,1
+,ERNIE-5.0-Preview (1022),text,text,99,1429.603,,4735,2026-11-22,1
+,Mistral Large 3,text,text,100,1428.697,,88330,2026-11-22,1
+,ChatGPT-4o Latest (20250326),text,text,101,1428.433,,81621,2026-11-22,1
+,DeepSeek-R1 (0528),text,text,102,1427.692,,18147,2026-11-22,1
+,MiMo-V2.5,text,text,103,1427.629,,46654,2026-11-22,1
+minimax/minimax-m3,MiniMax-M3,text,text,104,1426.247,,77768,2026-11-22,1
+,LongCat-Flash-Chat Exp (2602),text,text,105,1426.044,,28943,2026-11-22,1
+openai/gpt-6.1-terra,GPT-6.1 Terra (Max),text,text,106,1426.017,max,9100,2026-11-22,1
+,Grok 3 Preview (02-24),text,text,107,1425.549,,32486,2026-11-22,1
+,DeepSeek-V3.2-Exp (Thinking),text,text,108,1424.862,thinking,8962,2026-11-22,1
+,DeepSeek-V4-Flash Preview (High),text,text,109,1424.811,high,51018,2026-11-22,1
+deepseek/deepseek-v3.2,DeepSeek-V3.2,text,text,110,1424.539,,47709,2026-11-22,1
+,Mistral Medium 3.1 (2508),text,text,111,1424.501,,94641,2026-11-22,1
+,Beam 1.0 501B A23B,text,text,112,1423.683,,3989,2026-11-22,1
+,MiMo-V2-Omni,text,text,113,1422.612,,20344,2026-11-22,1
+,LongCat-Flash-Chat,text,text,114,1422.503,,11117,2026-11-22,1
+,Mistral Medium 3.5,text,text,117,1420.73,,11621,2026-11-22,1
+,Kimi K2.5 (Instant),text,text,118,1420.387,,8319,2026-11-22,1
+,Qwen3-VL-235B-A22B-Instruct,text,text,120,1420.074,,11274,2026-11-22,1
+,DeepSeek-V3.1,text,text,121,1419.794,,14572,2026-11-22,1
+,DeepSeek-V3.1-Terminus (Thinking),text,text,122,1419.497,thinking,3354,2026-11-22,1
+,amazon-nova-experimental-chat (12-10),text,text,123,1419.383,,3710,2026-11-22,1
+,GPT-5.5 Instant,text,text,124,1419.3,,26803,2026-11-22,1
+,"Claude Opus 4.1 (Thinking 16K, 20250805)",text,text,125,1419.294,,49340,2026-11-22,1
+,Qwen3-235B-A22B-Instruct (2507),text,text,126,1419.206,,97518,2026-11-22,1
+,Claude Opus 4.1 (20250805),text,text,127,1418.483,,76868,2026-11-22,1
+,Qwen3.5-122B-A10B,text,text,129,1417.651,,29406,2026-11-22,1
+,GPT-4.5 Preview (2025-02-27),text,text,130,1417.353,,14547,2026-11-22,1
+,Qwen3-Next-80B-A3B-Instruct,text,text,131,1417.218,,22670,2026-11-22,1
+,Gemini 2.5 Flash,text,text,132,1416.861,,124811,2026-11-22,1
+,GPT-5.2 (High),text,text,134,1416.301,high,49175,2026-11-22,1
+google/gemini-3.1-flash-lite-preview,Gemini 3.1 Flash-Lite Preview,text,text,135,1416.12,,63402,2026-11-22,1
+,Qwen3-235B-A22B-Thinking (2507),text,text,136,1415.344,,8810,2026-11-22,1
+,amazon-nova-experimental-chat (11-10),text,text,137,1414.746,,25835,2026-11-22,1
+,Kimi K2 Thinking Turbo,text,text,138,1414.468,,62847,2026-11-22,1
+,Inkling-Small,text,text,139,1413.955,,37427,2026-11-22,1
+,Mistral Large 4,text,text,140,1413.665,,10705,2026-11-22,1
+openai/gpt-6.2-sol,GPT-6.2 Sol (Max),text,text,141,1413.661,max,5526,2026-11-22,1
+openai/gpt-6.2-astra,GPT-6.2 Astra (Max),text,text,142,1413.33,max,5268,2026-11-22,1
+,Qwen3-Max (2025-09-23),text,text,143,1412.772,,8999,2026-11-22,1
+openai/gpt-5.4-mini,GPT-5.4 mini (High),text,text,145,1411.573,high,62577,2026-11-22,1
+,Grok 4 (0709),text,text,146,1411.403,,39568,2026-11-22,1
+,MiMo-V2-Flash (Non-Thinking),text,text,147,1411.195,non-thinking,47653,2026-11-22,1
+,o3 (2025-04-16),text,text,148,1409.733,,58788,2026-11-22,1
+,Qwen3.5-27B,text,text,149,1408.847,,28351,2026-11-22,1
+,Grok 4.1 Fast (Reasoning),text,text,150,1408.335,,57016,2026-11-22,1
+,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B (NVFP4),text,text,151,1407.462,,4036,2026-11-22,1
+,Grok 4 Fast (Non-Reasoning),text,text,152,1406.865,,6324,2026-11-22,1
+,Gemini 2.5 Flash Preview (09-2025),text,text,153,1406.519,,32835,2026-11-22,1
+,GPT-5 (High),text,text,154,1406.39,high,31621,2026-11-22,1
+,Hunyuan Vision 1.5 Thinking,text,text,155,1406.159,,2154,2026-11-22,1
+,MiniMax-M2.7,text,text,156,1404.599,,89144,2026-11-22,1
+,GPT-5 Chat,text,text,157,1403.455,,31092,2026-11-22,1
+,Inkling 2 Small,text,text,158,1402.829,,2682,2026-11-22,1
+,Step-3.5-Flash,text,text,159,1402.612,,59599,2026-11-22,1
+,Hy3 preview,text,text,160,1401.563,,6786,2026-11-22,1
+,Hunyuan T1 (20250711),text,text,161,1400.761,,4584,2026-11-22,1
+,Qwen3-VL-235B-A22B-Thinking,text,text,162,1400.559,,7824,2026-11-22,1
+x-ai/grok-4.7,Grok 4.7 (xHigh),text,text,163,1400.554,xhigh,26362,2026-11-22,1
+,Grok 4 Fast (Reasoning),text,text,164,1399.559,,18174,2026-11-22,1
+openai/gpt-6-sol,GPT-6 Sol (Max),text,text,165,1397.934,max,23792,2026-11-22,1
+anthropic/claude-haiku-5.5,Claude Haiku 5.5 (High),text,text,166,1397.83,high,18415,2026-11-22,1
+,Qwen3.5-Flash,text,text,167,1397.228,,60964,2026-11-22,1
+x-ai/grok-4.3,Grok 4.3,text,text,168,1396.827,,69922,2026-11-22,1
+,Claude Haiku 4.5 (20251001),text,text,169,1396.537,,153535,2026-11-22,1
+,amazon-nova-experimental-chat (26-01-10),text,text,170,1394.867,,3516,2026-11-22,1
+,Qwen3.5-35B-A3B,text,text,172,1394.758,,30092,2026-11-22,1
+,amazon-nova-experimental-chat (10-20),text,text,173,1393.956,,11543,2026-11-22,1
+,Qwen3-235B-A22B (Non-Thinking),text,text,174,1393.479,non-thinking,37404,2026-11-22,1
+,MiniMax-M2.1 Preview,text,text,175,1391.852,,17103,2026-11-22,1
+openai/gpt-6-luna,GPT-6 Luna (Max),text,text,176,1390.58,max,120692,2026-11-22,1
+,Muse Glimmer,text,text,177,1389.056,,3784,2026-11-22,1
+,GPT-5.3 Chat,text,text,178,1389.038,,33946,2026-11-22,1
+,Solar Pro 4,text,text,179,1388.332,,26958,2026-11-22,1
+,Qwen3-30B-A3B-Instruct (2507),text,text,180,1383.697,,23264,2026-11-22,1
+,GLM-4.5-Air,text,text,181,1383.644,,30590,2026-11-22,1
+,GPT-4.1 (2025-04-14),text,text,182,1382.889,,50211,2026-11-22,1
+,Kimi K2 Preview (0905),text,text,183,1380.09,,11567,2026-11-22,1
+,"Gemini 2.5 Flash-Lite Preview (Non-Thinking, 09-2025)",text,text,184,1379.451,,47169,2026-11-22,1
+,NVIDIA-Nemotron-3-Super-120B-A12B,text,text,185,1377.264,,7835,2026-11-22,1
+,Hunyuan TurboS (20250416),text,text,186,1377.141,,10619,2026-11-22,1
+,"Claude Opus 4 (Thinking 16K, 20250514)",text,text,187,1377.011,,35833,2026-11-22,1
+,GLM-4.6V,text,text,188,1376.298,,2822,2026-11-22,1
+,DeepSeek-V3 (0324),text,text,189,1374.559,,44907,2026-11-22,1
+openai/gpt-5-mini,GPT-5 mini (High),text,text,190,1373.562,high,26691,2026-11-22,1
+,DeepSeek-R1,text,text,191,1372.658,,18524,2026-11-22,1
+openai/gpt-5.4-nano,GPT-5.4 nano (High),text,text,192,1371.928,high,61458,2026-11-22,1
+,Kimi K2 Preview (0711),text,text,193,1371.025,,27090,2026-11-22,1
+,Mistral Medium 3 (2505),text,text,194,1370.161,,32746,2026-11-22,1
+,Grok 3 Mini (High),text,text,195,1369.663,high,15568,2026-11-22,1
+,"Gemini 2.5 Flash-Lite Preview (Thinking, 06-17)",text,text,196,1369.37,,32319,2026-11-22,1
+,Qwen3-Next-80B-A3B-Thinking,text,text,197,1368.54,,13439,2026-11-22,1
+,Qwen2.5-Max,text,text,198,1366.627,,32479,2026-11-22,1
+,Claude Opus 4 (20250514),text,text,200,1365.86,,42950,2026-11-22,1
+,o1 (2024-12-17),text,text,201,1365.807,,27807,2026-11-22,1
+,gpt-oss-120b,text,text,202,1365.418,,30104,2026-11-22,1
+,Grok 3 Mini Beta,text,text,203,1364.497,,20902,2026-11-22,1
+,amazon-nova-experimental-chat (10-09),text,text,204,1364.023,,2774,2026-11-22,1
+,Amazon Nova 2 Lite,text,text,205,1361.819,,12333,2026-11-22,1
+,Ling-flash-2.0,text,text,206,1361.029,,6919,2026-11-22,1
+,Granite 4.2 30B,text,text,207,1360.893,,3304,2026-11-22,1
+,MiniMax-M2.5,text,text,208,1359.326,,42349,2026-11-22,1
+,Gemma 3 27B IT,text,text,209,1357.772,,46602,2026-11-22,1
+,INTELLECT-3,text,text,210,1356.464,,5400,2026-11-22,1
+,Qwen3-Coder-480B-A35B-Instruct,text,text,211,1356.447,,25143,2026-11-22,1
+,Mercury 2,text,text,212,1354.778,,3152,2026-11-22,1
+,Gemini 2.0 Flash (001),text,text,213,1354.129,,43415,2026-11-22,1
+,o4-mini (2025-04-16),text,text,214,1353.138,,44781,2026-11-22,1
+,o1-preview,text,text,215,1352.767,,31122,2026-11-22,1
+,"Claude Sonnet 4 (Thinking 32K, 20250514)",text,text,216,1350.983,,34075,2026-11-22,1
+,GLM-4.7-Flash,text,text,217,1350.715,,11916,2026-11-22,1
+,Step-3,text,text,218,1350.205,,6279,2026-11-22,1
+,NVIDIA-Nemotron-3-Nano-30B-A3B (BF16),text,text,219,1348.092,,15651,2026-11-22,1
+,Inkling 2 Mini,text,text,220,1343.683,,1793,2026-11-22,1
+,MiniMax-M1,text,text,221,1342.668,,34218,2026-11-22,1
+,GPT-4.1 mini (2025-04-14),text,text,222,1340.38,,38649,2026-11-22,1
+,Trinity Large Thinking,text,text,223,1340.151,,29913,2026-11-22,1
+,MiniMax-M2,text,text,224,1340.134,,6826,2026-11-22,1
+,Qwen3-32B,text,text,225,1340.036,,3926,2026-11-22,1
+,Claude Sonnet 4 (20250514),text,text,226,1339.156,,39090,2026-11-22,1
+,Trinity Large Preview,text,text,227,1338.954,,30926,2026-11-22,1
+,Mistral Small 3.2 (2506),text,text,228,1338.326,,17427,2026-11-22,1
+,Llama 3.3 Nemotron Super 49B v1.5,text,text,229,1338.233,,3322,2026-11-22,1
+,o3-mini (High),text,text,230,1336.563,high,18589,2026-11-22,1
+,Step-1o Turbo (202506),text,text,231,1335.675,,8897,2026-11-22,1
+,Gemma 3 12B IT,text,text,232,1334.173,,3829,2026-11-22,1
+,Ring-flash-2.0,text,text,233,1333.803,,6965,2026-11-22,1
+,GLM-4.5V,text,text,234,1332.625,,4807,2026-11-22,1
+,DeepSeek-V3,text,text,235,1332.489,,21770,2026-11-22,1
+,Command A (03-2025),text,text,236,1330.855,,55647,2026-11-22,1
+,GLM-4-Plus (0111),text,text,237,1330.822,,5760,2026-11-22,1
+,NVIDIA-Nemotron-3.5-Lightning-30B-A3B (NVFP4),text,text,238,1329.619,,25011,2026-11-22,1
+,Gemini 2.0 Flash-Lite Preview (02-05),text,text,239,1329.55,,24955,2026-11-22,1
+,QwQ-32B,text,text,240,1329.039,,25153,2026-11-22,1
+,Qwen-Plus (0125),text,text,241,1326.405,,5819,2026-11-22,1
+,Step-2 16K Exp (202412),text,text,242,1320.896,,4833,2026-11-22,1
+openai/gpt-5-nano,GPT-5 nano (High),text,text,243,1320.049,high,8116,2026-11-22,1
+,Hunyuan TurboS (20250226),text,text,244,1319.731,,2220,2026-11-22,1
+,Llama 3.1 Nemotron Ultra 253B v1,text,text,246,1319.486,,2549,2026-11-22,1
+,Gemini 1.5 Pro (002),text,text,247,1319.126,,55606,2026-11-22,1
+,Granite 4.2 8B,text,text,248,1318.532,,3174,2026-11-22,1
+,o1-mini,text,text,249,1317.069,,51981,2026-11-22,1
+,Qwen3-30B-A3B,text,text,250,1316.751,,26125,2026-11-22,1
+,"Claude 3.7 Sonnet (Thinking 32K, 20250219)",text,text,251,1314.358,,38119,2026-11-22,1
+,Hunyuan Turbo (0110),text,text,252,1311.421,,2290,2026-11-22,1
+,Olmo 3.1 32B Instruct,text,text,253,1311.183,,11723,2026-11-22,1
+,Llama 3.3 Nemotron Super 49B v1,text,text,254,1308.373,,2218,2026-11-22,1
+,Gemma 3n E4B IT,text,text,255,1305.652,,22101,2026-11-22,1
+,Grok 2 (2024-08-13),text,text,256,1304.569,,63498,2026-11-22,1
+,Yi Lightning,text,text,257,1301.528,,27332,2026-11-22,1
+,GPT-4o (2024-05-13),text,text,258,1300.43,,112881,2026-11-22,1
+,Olmo 3 32B Think,text,text,259,1299.235,,5789,2026-11-22,1
+,Claude 3.7 Sonnet (20250219),text,text,260,1299.192,,42544,2026-11-22,1
+,Qwen2.5-Plus (1127),text,text,261,1299.141,,10187,2026-11-22,1
+,Claude 3.5 Sonnet (20241022),text,text,262,1297.871,,87743,2026-11-22,1
+,DeepSeek-V2.5 (1210),text,text,263,1293.919,,6795,2026-11-22,1
+,Granite 4.2 3B,text,text,264,1292.61,,3169,2026-11-22,1
+,Athene V2 Chat,text,text,265,1291.454,,24739,2026-11-22,1
+,Granite 4.1 8B,text,text,266,1291.182,,4120,2026-11-22,1
+,Gemma 3 4B IT,text,text,267,1290.756,,4171,2026-11-22,1
+,GLM-4-Plus,text,text,268,1289.649,,26126,2026-11-22,1
+,Hunyuan Large (2025-02-10),text,text,269,1287.949,,3738,2026-11-22,1
+,gpt-oss-20b,text,text,270,1287.57,,10393,2026-11-22,1
+,Llama 4 Maverick 17B 128E Instruct,text,text,271,1287.249,,39384,2026-11-22,1
+,Molmo 2 8B,text,text,272,1286.786,,820,2026-11-22,1
+,Gemini 1.5 Flash (002),text,text,273,1286.648,,34902,2026-11-22,1
+,GPT-4o mini (2024-07-18),text,text,274,1286.368,,68705,2026-11-22,1
+,GPT-4.1 nano (2025-04-14),text,text,275,1284.752,,6103,2026-11-22,1
+,Llama 3.1 405B Instruct (BF16),text,text,276,1283.676,,41375,2026-11-22,1
+,Llama 3.1 Nemotron 70B Instruct,text,text,277,1282.65,,7140,2026-11-22,1
+,GPT-4o (2024-08-06),text,text,278,1282.536,,45499,2026-11-22,1
+,Qwen-Max (0919),text,text,279,1281.877,,16478,2026-11-22,1
+,Mercury,text,text,280,1281.819,,1964,2026-11-22,1
+,Llama 3.1 405B Instruct (FP8),text,text,281,1281.796,,59656,2026-11-22,1
+,Claude 3.5 Sonnet (20240620),text,text,282,1280.914,,82419,2026-11-22,1
+,Grok 2 mini (2024-08-13),text,text,283,1280.686,,52567,2026-11-22,1
+,Llama 4 Scout 17B 16E Instruct,text,text,284,1279.071,,29762,2026-11-22,1
+,Gemini Advanced (0514),text,text,285,1278.552,,50148,2026-11-22,1
+,Mistral Small 3.1 24B Instruct (2503),text,text,286,1277.108,,32649,2026-11-22,1
+,Llama 3.3 70B Instruct,text,text,287,1274.294,,54472,2026-11-22,1
+,Hunyuan Standard (2025-02-10),text,text,288,1273.994,,3904,2026-11-22,1
+,Gemini 1.5 Pro (001),text,text,289,1273.487,,79138,2026-11-22,1
+,GPT-4 Turbo (2024-04-09),text,text,290,1271.686,,98114,2026-11-22,1
+,DeepSeek-V2.5,text,text,291,1271.247,,24572,2026-11-22,1
+,Olmo 3.1 32B Think,text,text,292,1270.916,,8241,2026-11-22,1
+,Qwen2.5-72B-Instruct,text,text,293,1269.012,,39406,2026-11-22,1
+,Mistral Large 2 (2407),text,text,294,1266.14,,45459,2026-11-22,1
+,Mistral Large (2411),text,text,295,1265.301,,28073,2026-11-22,1
+,Athene 70B (0725),text,text,296,1265.134,,19621,2026-11-22,1
+,GPT-4 Turbo Preview (1106),text,text,297,1263.432,,100105,2026-11-22,1
+,Hunyuan Large Vision,text,text,298,1263.007,,5272,2026-11-22,1
+,GPT-4 Turbo Preview (0125),text,text,299,1262.198,,93439,2026-11-22,1
+,Claude 3 Opus (20240229),text,text,300,1261.999,,194909,2026-11-22,1
+,Llama 3.1 70B Instruct,text,text,301,1260.902,,55240,2026-11-22,1
+,Amazon Nova Pro 1.0,text,text,302,1258.683,,24745,2026-11-22,1
+,Llama 3.1 Tulu 3 70B,text,text,303,1255.718,,2846,2026-11-22,1
+,Claude 3.5 Haiku (20241022),text,text,304,1255.334,,68992,2026-11-22,1
+,Magistral Medium (2506),text,text,305,1254.797,,11486,2026-11-22,1
+,Reka Core (20240904),text,text,306,1248.375,,7312,2026-11-22,1
+,Granite-4.0-H-Small,text,text,307,1241.309,,5613,2026-11-22,1
+,Gemini 1.5 Flash (001),text,text,308,1239.295,,62833,2026-11-22,1
+,Jamba 1.5 Large,text,text,309,1237.018,,8662,2026-11-22,1
+,Mistral Small 24B Instruct (2501),text,text,310,1233.545,,14681,2026-11-22,1
+,Gemma 2 27B IT,text,text,311,1231.373,,75754,2026-11-22,1
+,Qwen2.5-Coder-32B-Instruct,text,text,312,1230.038,,5432,2026-11-22,1
+,Command R+ (08-2024),text,text,313,1228.892,,9866,2026-11-22,1
+,Amazon Nova Lite 1.0,text,text,314,1228.48,,19372,2026-11-22,1
+,Llama 3.1 Nemotron 51B Instruct,text,text,315,1227.987,,3749,2026-11-22,1
+,Gemma 2 9B IT SimPO,text,text,316,1227.058,,10072,2026-11-22,1
+,GLM-4 (0520),text,text,317,1225.903,,9788,2026-11-22,1
+,Gemini 1.5 Flash-8B (001),text,text,318,1225.85,,35558,2026-11-22,1
+,Nemotron-4 340B Instruct,text,text,319,1224.808,,19659,2026-11-22,1
+,Aya Expanse 32B,text,text,320,1224.002,,27124,2026-11-22,1
+,Llama 3 70B Instruct,text,text,321,1220.79,,156876,2026-11-22,1
+,Claude 3 Sonnet (20240229),text,text,322,1218.032,,109284,2026-11-22,1
+,Reka Flash (20240904),text,text,323,1217.914,,7536,2026-11-22,1
+,OLMo 2 32B Instruct (0325),text,text,324,1217.909,,3334,2026-11-22,1
+,Phi-4,text,text,325,1216.676,,24126,2026-11-22,1
+,Amazon Nova Micro 1.0,text,text,326,1208.416,,19364,2026-11-22,1
+,Gemma 2 9B IT,text,text,327,1207.387,,54611,2026-11-22,1
+,GPT-4 (0314),text,text,328,1206.002,,54173,2026-11-22,1
+,Command R+,text,text,329,1203.824,,77554,2026-11-22,1
+,Qwen2-72B-Instruct,text,text,330,1203.266,,37325,2026-11-22,1
+,Hunyuan Standard 256K,text,text,331,1201.923,,2728,2026-11-22,1
+,Claude 3 Haiku (20240307),text,text,332,1194.674,,117701,2026-11-22,1
+,Llama 3.1 Tulu 3 8B,text,text,333,1193.3,,2896,2026-11-22,1
+,DeepSeek-Coder-V2,text,text,334,1191.184,,15147,2026-11-22,1
+,Ministral 8B (2410),text,text,335,1190.913,,4781,2026-11-22,1
+,Command R (08-2024),text,text,336,1187.353,,10140,2026-11-22,1
+,Jamba 1.5 Mini,text,text,337,1186.669,,8858,2026-11-22,1
+,Llama 3.1 8B Instruct,text,text,338,1186.572,,49605,2026-11-22,1
+,GPT-4 (0613),text,text,339,1185.999,,88723,2026-11-22,1
+,Aya Expanse 8B,text,text,340,1185.104,,9818,2026-11-22,1
+,Mistral Large (2402),text,text,341,1176.47,,62436,2026-11-22,1
+,Qwen1.5-110B-Chat,text,text,342,1174.564,,26195,2026-11-22,1
+,Yi 1.5 34B Chat,text,text,343,1172.952,,24146,2026-11-22,1
+,"Reka Flash 21B (Online, 20240226)",text,text,344,1170.426,,15450,2026-11-22,1
+,Qwen1.5-72B-Chat,text,text,345,1166.145,,39302,2026-11-22,1
+,Llama 3 8B Instruct,text,text,346,1165.597,,104642,2026-11-22,1
+,Mistral Medium,text,text,347,1165.131,,34550,2026-11-22,1
+,Reka Flash 21B (20240226),text,text,348,1164.981,,24806,2026-11-22,1
+,Command R,text,text,349,1163.127,,54036,2026-11-22,1
+,Mixtral 8x22B Instruct v0.1,text,text,350,1161.98,,51416,2026-11-22,1
+,QwQ-32B-Preview,text,text,351,1161.788,,3231,2026-11-22,1
+,InternLM2.5 20B Chat,text,text,352,1158.439,,9901,2026-11-22,1
+,Gemma 2 2B IT,text,text,353,1155.769,,46616,2026-11-22,1
+,Granite 3.1 8B Instruct,text,text,354,1149.519,,3090,2026-11-22,1
+,Gemini Pro (Dev API),text,text,355,1148.841,,18354,2026-11-22,1
+,Zephyr ORPO 141B A35B v0.1,text,text,356,1143.685,,4652,2026-11-22,1
+,Phi-3 Medium 4K Instruct,text,text,357,1137.543,,25055,2026-11-22,1
+,Qwen1.5-32B-Chat,text,text,358,1137.195,,21741,2026-11-22,1
+,Starling LM 7B Beta,text,text,359,1132.036,,16056,2026-11-22,1
+,Mixtral 8x7B Instruct v0.1,text,text,360,1131.551,,73503,2026-11-22,1
+,Gemini Pro,text,text,361,1130.531,,6390,2026-11-22,1
+,Yi 34B Chat,text,text,362,1128.463,,15483,2026-11-22,1
+,Qwen1.5-14B-Chat,text,text,363,1127.686,,17839,2026-11-22,1
+,Granite 3.1 2B Instruct,text,text,364,1127.401,,3188,2026-11-22,1
+,GPT-3.5 Turbo (0125),text,text,365,1124.913,,66207,2026-11-22,1
+,Tulu 2 DPO 70B,text,text,366,1121.027,,6535,2026-11-22,1
+,WizardLM 70B,text,text,367,1119.513,,8214,2026-11-22,1
+,DBRX Instruct Preview,text,text,368,1118.861,,32191,2026-11-22,1
+,Llama 2 70B Chat,text,text,369,1115.22,,38492,2026-11-22,1
+,Nous Hermes 2 Mixtral 8x7B DPO,text,text,370,1112.031,,3777,2026-11-22,1
+,Phi-3 Small 8K Instruct,text,text,371,1109.816,,17766,2026-11-22,1
+,Llama 3.2 3B Instruct,text,text,372,1109.527,,7936,2026-11-22,1
+,Starling LM 7B Alpha,text,text,373,1107.653,,10224,2026-11-22,1
+,OpenChat 3.5 (0106),text,text,374,1106.601,,12637,2026-11-22,1
+,Vicuna 33B,text,text,375,1105.252,,22479,2026-11-22,1
+,DeepSeek LLM 67B Chat,text,text,376,1105.021,,4932,2026-11-22,1
+,Snowflake Arctic Instruct,text,text,377,1100.967,,32832,2026-11-22,1
+,Llama 2 70B SteerLM Chat,text,text,378,1098.082,,3585,2026-11-22,1
+,OpenChat 3.5,text,text,379,1097.024,,7968,2026-11-22,1
+,Granite 3.0 8B Instruct,text,text,380,1096.438,,6638,2026-11-22,1
+,GPT-3.5 Turbo (1106),text,text,381,1094.113,,16619,2026-11-22,1
+,Gemma 1.1 7B IT,text,text,382,1093.965,,23893,2026-11-22,1
+,OpenHermes 2.5 Mistral 7B,text,text,383,1092.491,,5006,2026-11-22,1
+,Mistral 7B Instruct v0.2,text,text,384,1089.557,,19402,2026-11-22,1
+,Llama 2 13B Chat,text,text,385,1084.449,,19174,2026-11-22,1
+,Qwen1.5-7B-Chat,text,text,386,1083.451,,4737,2026-11-22,1
+,SOLAR 10.7B Instruct v1.0,text,text,387,1083.079,,4155,2026-11-22,1
+,Dolphin 2.2.1 Mistral 7B,text,text,388,1080.964,,1679,2026-11-22,1
+,Phi-3 Mini 4K Instruct (June 2024),text,text,389,1079.947,,12297,2026-11-22,1
+,Granite 3.0 2B Instruct,text,text,390,1079.841,,6837,2026-11-22,1
+,WizardLM 13B,text,text,391,1076.529,,7044,2026-11-22,1
+,Phi-3 Mini 4K Instruct,text,text,392,1073.298,,20118,2026-11-22,1
+,Zephyr 7B Beta,text,text,393,1069.413,,11118,2026-11-22,1
+,MPT 30B Chat,text,text,394,1068.6,,2572,2026-11-22,1
+,Code Llama 34B Instruct,text,text,395,1065.475,,7366,2026-11-22,1
+,Zephyr 7B Alpha,text,text,396,1058.36,,1785,2026-11-22,1
+,Vicuna 13B,text,text,397,1057.649,,19367,2026-11-22,1
+,Code Llama 70B Instruct,text,text,398,1057.233,,1143,2026-11-22,1
+,Gemma 7B IT,text,text,399,1056.146,,8925,2026-11-22,1
+,Llama 3.2 1B Instruct,text,text,400,1054.627,,8045,2026-11-22,1
+,Falcon 180B Chat,text,text,401,1054.344,,1295,2026-11-22,1
+,Llama 2 7B Chat,text,text,402,1053.389,,14148,2026-11-22,1
+,Guanaco 33B,text,text,403,1053.369,,2921,2026-11-22,1
+,Qwen-14B-Chat,text,text,404,1051.018,,4964,2026-11-22,1
+,Phi-3 Mini 128K Instruct,text,text,405,1050.38,,20685,2026-11-22,1
+,SmolLM2 1.7B Instruct,text,text,406,1042.016,,2199,2026-11-22,1
+,StripedHyena Nous 7B,text,text,407,1038.43,,5182,2026-11-22,1
+,OLMo 7B Instruct,text,text,408,1031.801,,6328,2026-11-22,1
+,Vicuna 7B,text,text,409,1030.937,,6923,2026-11-22,1
+,PaLM 2,text,text,410,1027.228,,8554,2026-11-22,1
+,Mistral 7B Instruct,text,text,411,1023.498,,8977,2026-11-22,1
+,Gemma 1.1 2B IT,text,text,412,1022.214,,10854,2026-11-22,1
+,Gemma 2B IT,text,text,413,1002.137,,4780,2026-11-22,1
+,Qwen1.5-4B-Chat,text,text,414,997.225,,7597,2026-11-22,1
+,Koala 13B,text,text,415,989.598,,6965,2026-11-22,1
+,ChatGLM3 6B,text,text,416,972.028,,4658,2026-11-22,1
+,GPT4All 13B Snoozy,text,text,417,956.171,,1743,2026-11-22,1
+,MPT 7B Chat,text,text,418,955.208,,3924,2026-11-22,1
+,RWKV-4 Raven 14B,text,text,419,948.375,,4845,2026-11-22,1
+,ChatGLM2 6B,text,text,420,938.617,,2658,2026-11-22,1
+,Alpaca 13B,text,text,421,932.8,,5745,2026-11-22,1
+,ChatGLM 6B,text,text,422,918.453,,4914,2026-11-22,1
+,OpenAssistant Pythia 12B,text,text,423,916.055,,6310,2026-11-22,1
+,FastChat-T5 3B,text,text,424,894.388,,4203,2026-11-22,1
+,StableLM Tuned Alpha 7B,text,text,425,866.562,,3287,2026-11-22,1
+,Dolly 2.0 12B,text,text,426,851.116,,3412,2026-11-22,1
+,LLaMA 13B,text,text,427,833.499,,2391,2026-11-22,1
+anthropic/claude-opus-5.5,Claude Opus 5.5 (Max),webdev,webdev,1,1817.94,max,5737,2026-12-04,1
+anthropic/claude-fable-5.2,Claude Fable 5.2 (xHigh),webdev,webdev,2,1817.939,xhigh,2712,2026-12-04,1
+anthropic/claude-sonnet-5.5,Claude Sonnet 5.5 (xHigh),webdev,webdev,3,1772.234,xhigh,7715,2026-12-04,1
+openai/gpt-6.2-astra,GPT-6.2 Astra (Max),webdev,webdev,4,1771.283,max,3167,2026-12-04,1
+openai/gpt-6-astra,GPT-6 Astra (Max),webdev,webdev,5,1763.235,max,10294,2026-12-04,1
+google/gemini-4-carbon,Gemini 4 Carbon (High),webdev,webdev,6,1759.244,high,3931,2026-12-04,1
+google/gemini-4-neon,Gemini 4 Neon (xHigh),webdev,webdev,7,1758.57,xhigh,3678,2026-12-04,1
+openai/gpt-6.2-sol,GPT-6.2 Sol (Max),webdev,webdev,8,1752.341,max,3230,2026-12-04,1
+qwen/qwen4-max,Qwen4-Max (xHigh),webdev,webdev,9,1748.868,xhigh,2002,2026-12-04,1
+,GPT-6.1 Sol (Max),webdev,webdev,10,1747.017,max,7341,2026-12-04,1
+,Claude Fable 5.1 (Max),webdev,webdev,11,1742.027,max,11391,2026-12-04,1
+,Muse Wonder Full (Max),webdev,webdev,12,1723.505,max,2019,2026-12-04,1
+google/gemini-4-hydrogen,Gemini 4 Hydrogen (xHigh),webdev,webdev,14,1700.688,xhigh,3358,2026-12-04,1
+anthropic/claude-opus-5,Claude Opus 5 (Max),webdev,webdev,15,1691.593,max,19298,2026-12-04,1
+z-ai/glm-5.4,GLM-5.4 (Max),webdev,webdev,16,1691.074,max,1601,2026-12-04,1
+openai/gpt-6.1-terra,GPT-6.1 Terra (Max),webdev,webdev,17,1690.502,max,6282,2026-12-04,1
+google/gemini-4-argon,Gemini 4 Argon (High),webdev,webdev,18,1680.767,high,7076,2026-12-04,1
+moonshotai/kimi-k3.1-pro,Kimi K3.1 Pro (Max),webdev,webdev,19,1680.725,max,6921,2026-12-04,1
+openai/gpt-6-sol,GPT-6 Sol (Max),webdev,webdev,20,1673.978,max,9279,2026-12-04,1
+qwen/qwen3.8-max,Qwen3.8-Max,webdev,webdev,21,1670.51,,3334,2026-12-04,1
+,Qwen3.8-Max (0902),webdev,webdev,22,1669.967,,28489,2026-12-04,1
+,DeepSeek-V4.1-Flash-20261017 (Max),webdev,webdev,23,1660.374,max,21418,2026-12-04,1
+moonshotai/kimi-k3,Kimi K3 (Max),webdev,webdev,24,1659.674,max,24131,2026-12-04,1
+,Hy4,webdev,webdev,25,1656.969,,5012,2026-12-04,1
+meta/muse-spark-1.3,Muse Spark 1.3 (Max),webdev,webdev,27,1651.161,max,14450,2026-12-04,1
+meta/muse-wonder,Muse Wonder (Max),webdev,webdev,28,1644.493,max,7659,2026-12-04,1
+x-ai/grok-4.7,Grok 4.7 (xHigh),webdev,webdev,29,1640.665,xhigh,10240,2026-12-04,1
+,Inkling 2 Small,webdev,webdev,30,1639.91,,1231,2026-12-04,1
+,MiMo-V2.6-Flash,webdev,webdev,31,1637.735,,10979,2026-12-04,1
+,Hy4 preview,webdev,webdev,32,1631.28,,4523,2026-12-04,1
+qwen/qwen3.8-flash-next,Qwen3.8-Flash-Next,webdev,webdev,33,1625.167,,13404,2026-12-04,1
+,Claude Fable 5 (High),webdev,webdev,34,1624.909,high,16711,2026-12-04,1
+,MiMo-V2.6-Pro,webdev,webdev,35,1624.382,,11403,2026-12-04,1
+z-ai/glm-5.3,GLM-5.3 (Max),webdev,webdev,36,1622.513,max,14735,2026-12-04,1
+x-ai/grok-4.6,Grok 4.6 (High),webdev,webdev,38,1618.657,high,12002,2026-12-04,1
+,Ergo,webdev,webdev,39,1617.1,,1152,2026-12-04,1
+,"GPT-5.6 Sol (xHigh, Codex Harness)",webdev,webdev,40,1615.789,,18615,2026-12-04,1
+,Ernie 5.5 Flash Preview,webdev,webdev,41,1612.965,,1374,2026-12-04,1
+z-ai/glm-5.3-flash,GLM-5.3-Flash,webdev,webdev,42,1612.537,,25761,2026-12-04,1
+,GLM-5.2 (Max),webdev,webdev,43,1607.697,max,17693,2026-12-04,1
+,U2 Flash,webdev,webdev,44,1605.981,,1472,2026-12-04,1
+anthropic/claude-haiku-5.5,Claude Haiku 5.5 (High),webdev,webdev,45,1593.408,high,10052,2026-12-04,1
+qwen/qwen3.8-27b,Qwen3.8-27B,webdev,webdev,46,1590.112,,23233,2026-12-04,1
+google/gemini-3.7-flash,Gemini 3.7 Flash (High),webdev,webdev,47,1588.506,high,14364,2026-12-04,1
+meta/muse-ember,Muse Ember (Max),webdev,webdev,48,1584.462,max,8816,2026-12-04,1
+minimax/minimax-m3.1-flash,MiniMax-M3.1-Flash,webdev,webdev,49,1584.439,,6981,2026-12-04,1
+google/gemini-3.8-flash,Gemini 3.8 Flash (High),webdev,webdev,50,1584.122,high,16189,2026-12-04,1
+deepseek/deepseek-v4-flash,DeepSeek-V4-Flash (High),webdev,webdev,51,1582.13,high,4777,2026-12-04,1
+,"DeepSeek-V4-Pro (High, 20260813)",webdev,webdev,52,1581.236,,4570,2026-12-04,1
+openai/gpt-6-luna,GPT-6 Luna (Max),webdev,webdev,53,1577.619,max,33725,2026-12-04,1
+,Step 5 Preview (High),webdev,webdev,54,1571.637,high,8962,2026-12-04,1
+,Mistral Large 4,webdev,webdev,55,1569.912,,3727,2026-12-04,1
+qwen/qwen4-35b-a3b,Qwen4-35B-A3B,webdev,webdev,56,1563.214,,1017,2026-12-04,1
+,Inkling 2 Mini,webdev,webdev,57,1560.01,,2261,2026-12-04,1
+,Claude Opus 4.7 (High),webdev,webdev,58,1557.462,high,17423,2026-12-04,1
+,Claude Opus 4.8 (High),webdev,webdev,60,1555.333,high,17801,2026-12-04,1
+x-ai/grok-4.5,Grok 4.5,webdev,webdev,61,1552.272,,10667,2026-12-04,1
+,Claude Opus 4.6 (High),webdev,webdev,62,1546.527,high,18914,2026-12-04,1
+,Muse Spark 1.1,webdev,webdev,63,1541.608,,7750,2026-12-04,1
+anthropic/claude-sonnet-5,Claude Sonnet 5 (High),webdev,webdev,64,1539.739,high,16554,2026-12-04,1
+google/gemini-3.6-flash,Gemini 3.6 Flash (High),webdev,webdev,65,1537.8,high,8414,2026-12-04,1
+,Muse Spark 1.2 (xHigh),webdev,webdev,68,1533.429,xhigh,2094,2026-12-04,1
+,Claude Sonnet 4.6,webdev,webdev,69,1522.187,,22388,2026-12-04,1
+,Muse Spark Open (Max),webdev,webdev,70,1522.1,max,2181,2026-12-04,1
+,"GPT-5.6 Terra (xHigh, Codex Harness)",webdev,webdev,71,1520.427,,15221,2026-12-04,1
+,"GPT-5.6 Luna (xHigh, Codex Harness)",webdev,webdev,72,1519.535,,12048,2026-12-04,1
+,Seed2.1 Pro Preview,webdev,webdev,73,1517.626,,19339,2026-12-04,1
+,Qwen3.7-Max (20260517),webdev,webdev,74,1515.727,,8676,2026-12-04,1
+,"GPT-5.5 (xHigh, Codex Harness)",webdev,webdev,75,1512.36,,15218,2026-12-04,1
+moonshotai/kimi-k2.6,Kimi K2.6,webdev,webdev,76,1509.03,,9954,2026-12-04,1
+z-ai/glm-5.1,GLM-5.1,webdev,webdev,77,1508.144,,10441,2026-12-04,1
+,Hy3,webdev,webdev,78,1507.594,,7868,2026-12-04,1
+,Gemini 3.5 Flash (High),webdev,webdev,79,1499.724,high,9067,2026-12-04,1
+,"Claude Opus 4.5 (High, 32K, 20251101)",webdev,webdev,80,1493.489,,10943,2026-12-04,1
+,"GPT-5.5 (High, Codex Harness)",webdev,webdev,82,1486.755,,17458,2026-12-04,1
+,Spark-X2.6,webdev,webdev,83,1486.586,,1168,2026-12-04,1
+minimax/minimax-m3,MiniMax-M3,webdev,webdev,84,1483.925,,20785,2026-12-04,1
+,Qwen3.6-Max-Preview,webdev,webdev,85,1481.714,,2666,2026-12-04,1
+,MiMo-V2.5-Pro,webdev,webdev,86,1479.195,,21823,2026-12-04,1
+moonshotai/kimi-k2.7-code,Kimi K2.7 Code,webdev,webdev,87,1474.822,,4834,2026-12-04,1
+,Claude Opus 4.5 (20251101),webdev,webdev,88,1468.719,,13304,2026-12-04,1
+,DeepSeek-V4-Pro Preview (High),webdev,webdev,89,1463.706,high,12861,2026-12-04,1
+,Qwen3.6-Plus,webdev,webdev,90,1462.078,,18148,2026-12-04,1
+,"GPT-5.4 (High, Codex Harness)",webdev,webdev,91,1461.633,,1335,2026-12-04,1
+,GPT-5.5 (Codex Harness),webdev,webdev,92,1455.461,,15443,2026-12-04,1
+,DeepSeek-V4-Pro,webdev,webdev,93,1448.674,,13657,2026-12-04,1
+google/gemini-3.1-pro-preview,Gemini 3.1 Pro Preview,webdev,webdev,94,1446.671,,23680,2026-12-04,1
+,"GPT-5.4 (Medium, Codex Harness)",webdev,webdev,95,1442.144,,1360,2026-12-04,1
+,Gemini 3 Pro,webdev,webdev,96,1441.238,,13936,2026-12-04,1
+,Gemini 3 Flash,webdev,webdev,97,1440.25,,10781,2026-12-04,1
+,MiMo-V2.5,webdev,webdev,98,1438.02,,14499,2026-12-04,1
+,Beam 1.0 501B A23B,webdev,webdev,99,1437.189,,2449,2026-12-04,1
+,Kimi K2.5 (Thinking),webdev,webdev,100,1436.536,thinking,19698,2026-12-04,1
+,GLM-4.7,webdev,webdev,101,1435.823,,3980,2026-12-04,1
+,GLM-5,webdev,webdev,102,1435.034,,7410,2026-12-04,1
+,MiMo-V2-Pro,webdev,webdev,103,1434.693,,7152,2026-12-04,1
+,Gemini 3.5 Flash-Lite,webdev,webdev,104,1434.367,,229,2026-12-04,1
+,DeepSeek-V4-Flash Preview (High),webdev,webdev,105,1431.048,high,9907,2026-12-04,1
+,GPT-5.2,webdev,webdev,106,1419.043,,1074,2026-12-04,1
+,GPT-5 (Medium),webdev,webdev,107,1417.441,medium,3073,2026-12-04,1
+,Inkling,webdev,webdev,108,1414.196,,16947,2026-12-04,1
+,Inkling-Small,webdev,webdev,109,1407.813,,5147,2026-12-04,1
+,GPT-5.3-Codex (Codex Harness),webdev,webdev,110,1406.187,,2632,2026-12-04,1
+,Kimi K2.5 (Instant),webdev,webdev,111,1405.156,,3236,2026-12-04,1
+,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B (NVFP4),webdev,webdev,112,1402.241,,7269,2026-12-04,1
+qwen/qwen3.5-397b-a17b,Qwen3.5-397B-A17B,webdev,webdev,113,1400.176,,20707,2026-12-04,1
+openai/gpt-5.4,GPT-5.4,webdev,webdev,114,1399.048,,4583,2026-12-04,1
+,MiniMax-M2.7,webdev,webdev,115,1398.382,,15610,2026-12-04,1
+openai/gpt-5.4-mini,GPT-5.4 mini (High),webdev,webdev,116,1398.102,high,11710,2026-12-04,1
+,GPT-5.1 (Medium),webdev,webdev,117,1397.244,medium,4874,2026-12-04,1
+,"Claude Sonnet 4.5 (High, 32K, 20250929)",webdev,webdev,118,1393.826,,13138,2026-12-04,1
+,Claude Opus 4.1 (20250805),webdev,webdev,119,1390.486,,6874,2026-12-04,1
+,MiniMax-M2.5,webdev,webdev,120,1386.01,,7572,2026-12-04,1
+,Claude Sonnet 4.5 (20250929),webdev,webdev,121,1384.751,,15597,2026-12-04,1
+,MiniMax-M2.1 Preview,webdev,webdev,123,1383.976,,7588,2026-12-04,1
+,"Grok 4.20 Beta (Reasoning, 0309)",webdev,webdev,124,1376.541,,15165,2026-12-04,1
+,Gemma 4 31B,webdev,webdev,125,1371.048,,16417,2026-12-04,1
+,Solar Pro 4,webdev,webdev,127,1369.099,,4440,2026-12-04,1
+deepseek/deepseek-v3.2,DeepSeek-V3.2 (Thinking),webdev,webdev,128,1362.437,thinking,6858,2026-12-04,1
+,Qwen3.5-122B-A10B,webdev,webdev,129,1360.396,,8171,2026-12-04,1
+,Hy3 preview,webdev,webdev,130,1358.508,,1421,2026-12-04,1
+,Gemma 4 26B A4B,webdev,webdev,131,1357.836,,1484,2026-12-04,1
+x-ai/grok-4.3,Grok 4.3,webdev,webdev,132,1357.534,,14570,2026-12-04,1
+,Qwen3.5-27B,webdev,webdev,133,1357.351,,7712,2026-12-04,1
+,Muse Glimmer,webdev,webdev,134,1352.602,,1609,2026-12-04,1
+,Laguna M.1,webdev,webdev,135,1350.569,,5249,2026-12-04,1
+,GLM-4.6,webdev,webdev,137,1341.987,,6712,2026-12-04,1
+,GPT-5.2-Codex,webdev,webdev,138,1338.95,,6657,2026-12-04,1
+,GPT-5.1-Codex,webdev,webdev,139,1338.263,,4959,2026-12-04,1
+,MiMo-V2-Flash (Non-Thinking),webdev,webdev,140,1331.326,non-thinking,5628,2026-12-04,1
+,Claude Haiku 4.5 (20251001),webdev,webdev,141,1329.927,,28598,2026-12-04,1
+,Kimi K2 Thinking Turbo,webdev,webdev,143,1321.784,,12976,2026-12-04,1
+,Laguna XS.2,webdev,webdev,144,1303.023,,4111,2026-12-04,1
+,MiniMax-M2,webdev,webdev,145,1298.844,,6648,2026-12-04,1
+,Qwen3-Coder-480B-A35B-Instruct,webdev,webdev,147,1274.655,,12614,2026-12-04,1
+,DeepSeek-V3.2-Exp,webdev,webdev,148,1271.703,,3935,2026-12-04,1
+,Mistral Medium 3.5,webdev,webdev,149,1262.947,,2262,2026-12-04,1
+,KAT-Coder-Pro V1,webdev,webdev,150,1256.951,,1495,2026-12-04,1
+google/gemini-3.1-flash-lite-preview,Gemini 3.1 Flash-Lite Preview,webdev,webdev,151,1255.847,,14160,2026-12-04,1
+,Qwen3.5-35B-A3B,webdev,webdev,152,1253.372,,1610,2026-12-04,1
+,GPT-5.1-Codex-Mini,webdev,webdev,153,1243.833,,1134,2026-12-04,1
+,Qwen3.5-Flash,webdev,webdev,154,1243.13,,1322,2026-12-04,1
+,Grok 4.1 Fast (Reasoning),webdev,webdev,155,1241.622,,5446,2026-12-04,1
+,Trinity Large Thinking,webdev,webdev,156,1237.361,,1343,2026-12-04,1
+,Mistral Large 3,webdev,webdev,157,1232.961,,821,2026-12-04,1
+,Gemini 2.5 Pro,webdev,webdev,158,1226.677,,2704,2026-12-04,1
+,Grok 4.1 (Thinking),webdev,webdev,159,1215.946,thinking,955,2026-12-04,1
+,Devstral 2,webdev,webdev,160,1195.232,,1175,2026-12-04,1
+,Granite 4.1 8B,webdev,webdev,161,1193.762,,1742,2026-12-04,1
+,Mercury 2,webdev,webdev,162,1169.827,,936,2026-12-04,1
+,Grok Code Fast 1,webdev,webdev,163,1165.759,,780,2026-12-04,1
+,Grok 4 Fast (Reasoning),webdev,webdev,164,1158.224,,741,2026-12-04,1
+,Devstral Medium (2507),webdev,webdev,165,1071.969,,833,2026-12-04,1

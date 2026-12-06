@@ -1,0 +1,138 @@
+{
+  "source_url": "https://routerai.ru/api/v1/models",
+  "source_note": "RUB per 1M tokens, no FX",
+  "currency_note": {
+    "statement": "Prices are RUB (Russian rubles) per 1M tokens, verified from the RouterAI docs, not inferred; no FX conversion is applied.",
+    "header_lines": [
+      "routerai.ru/llms-full.txt ~7655: list_models gives \u20bd per 1M tokens; get_model / list_model_endpoints give \u20bd per pricing_units unit",
+      "routerai.ru/llms-full.txt ~841: pricing = \u20bd for this provider"
+    ],
+    "references": [
+      "https://routerai.ru/llms-full.txt line ~7655: \"list_models даёт цены в ₽ за 1 млн токенов, а get_model и list_model_endpoints — в ₽ за единицу из pricing_units\"",
+      "https://routerai.ru/llms-full.txt line ~841: \"pricing | Цены в рублях конкретно у этого провайдера\""
+    ]
+  },
+  "user_agent": "routerai-monitor/2.0 (+local skill)",
+  "matrix_cap_rub": 500,
+  "pool_ceiling_rub": 500,
+  "preset_provider": "routerai",
+  "overrides_filename": "opencode-model-router.overrides.jsonc",
+  "tier_order": ["fast", "medium", "heavy"],
+  "tier_keywords": {
+    "heavy": ["pro", "max", "ultra", "prime", "opus", "sol", "astra", "fable", "wonder", "r1", "reasoning", "thinking"],
+    "fast": ["flash", "lite", "mini", "nano", "small", "air", "edge", "haiku", "instant"]
+  },
+  "provider_tiers": {
+    "openai": [
+      {"contains": "luna", "tier": "fast"},
+      {"contains": "nano", "tier": "fast"},
+      {"contains": "mini", "tier": "fast"},
+      {"contains": "terra", "tier": "medium"},
+      {"contains": "sol", "tier": "heavy"},
+      {"contains": "astra", "tier": "heavy"}
+    ],
+    "google": [
+      {"contains": "flash", "tier": "fast"},
+      {"contains": "lite", "tier": "fast"},
+      {"contains": "pro", "tier": "heavy"},
+      {"contains": "neon", "tier": "heavy"},
+      {"contains": "hydrogen", "tier": "heavy"},
+      {"contains": "carbon", "tier": "heavy"},
+      {"contains": "argon", "tier": "heavy"}
+    ],
+    "anthropic": [
+      {"contains": "haiku", "tier": "fast"},
+      {"contains": "sonnet", "tier": "medium"},
+      {"contains": "opus", "tier": "heavy"},
+      {"contains": "fable", "tier": "heavy"}
+    ],
+    "meta": [
+      {"contains": "ember", "tier": "fast"},
+      {"contains": "glimmer", "tier": "medium"},
+      {"contains": "spark", "tier": "medium"},
+      {"contains": "wonder", "tier": "heavy"}
+    ],
+    "deepseek": [
+      {"contains": "flash", "tier": "fast"},
+      {"contains": "pro", "tier": "heavy"},
+      {"contains": "r1", "tier": "heavy"},
+      {"contains": "v3.2", "tier": "medium"},
+      {"contains": "v3.1", "tier": "medium"},
+      {"contains": "chat", "tier": "medium"}
+    ],
+    "moonshotai": [
+      {"contains": "k3.1-pro", "tier": "heavy"},
+      {"contains": "k3", "tier": "medium"},
+      {"contains": "k2.7-code", "tier": "medium"},
+      {"contains": "k2.6", "tier": "medium"}
+    ],
+    "qwen": [
+      {"contains": "flash", "tier": "fast"},
+      {"contains": "max", "tier": "heavy"},
+      {"contains": "397b", "tier": "medium"},
+      {"contains": "27b", "tier": "medium"},
+      {"contains": "35b-a3b", "tier": "medium"}
+    ],
+    "z-ai": [
+      {"contains": "flash", "tier": "fast"},
+      {"contains": "prime", "tier": "heavy"},
+      {"contains": "", "tier": "medium"}
+    ],
+    "minimax": [
+      {"contains": "flash", "tier": "fast"},
+      {"contains": "m4", "tier": "medium"},
+      {"contains": "m3", "tier": "medium"}
+    ],
+    "x-ai": [
+      {"contains": "grok", "tier": "medium"}
+    ]
+  },
+  "exclude_families": ["gpt-oss", "gemma", "llama", "contributor", "open", "flashx"],
+  "exclude_id_tokens": [":tee", ":exacto", "preview", "-exp", "-beta", "contributor", "ultraspeed", "-alpha", "mopd", "customtools", "-search", "-dt-"],
+  "display_vendor_order": ["Anthropic", "OpenAI", "DeepSeek", "Kimi", "Meta", "Qwen", "GLM", "Google", "MiniMax", "xAI"],
+  "vendor_colors": {
+    "Anthropic": "#D97757",
+    "OpenAI": "#10A37F",
+    "DeepSeek": "#4D6BFE",
+    "Qwen": "#615CED",
+    "GLM": "#3859FF",
+    "Meta": "#0082FB",
+    "Kimi": "#111111",
+    "Google": "#4285F4",
+    "MiniMax": "#F04E23",
+    "xAI": "#000000"
+  },
+  "vendor_styles": {
+    "Anthropic": {"dash": "none", "marker": "circle"},
+    "OpenAI": {"dash": "none", "marker": "circle"},
+    "DeepSeek": {"dash": "none", "marker": "circle"},
+    "Kimi": {"dash": "none", "marker": "circle"},
+    "Meta": {"dash": "none", "marker": "circle"},
+    "Qwen": {"dash": "6 3", "marker": "square"},
+    "GLM": {"dash": "2 2", "marker": "triangle"},
+    "Google": {"dash": "none", "marker": "circle"},
+    "MiniMax": {"dash": "none", "marker": "circle"},
+    "xAI": {"dash": "4 2", "marker": "diamond"}
+  },
+  "display_names": {
+    "anthropic": "Anthropic",
+    "openai": "OpenAI",
+    "deepseek": "DeepSeek",
+    "moonshotai": "Kimi",
+    "meta": "Meta",
+    "meta-llama": "Meta",
+    "qwen": "Qwen",
+    "alibaba": "Qwen",
+    "z-ai": "GLM",
+    "google": "Google",
+    "minimax": "MiniMax",
+    "x-ai": "xAI"
+  },
+  "monitored_dims": ["input", "output", "sum"],
+  "dim_sources": {
+    "input": "prompt",
+    "output": "completion",
+    "cache_read": "input_cache_read",
+    "cache_write": "input_cache_write"
+  }
+}

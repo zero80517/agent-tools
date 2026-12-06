@@ -1,0 +1,36 @@
+# OpenCode Model Router presets, curated from RouterAI prices.
+#
+# A pool is one preset: exactly one model per tier (fast / medium / heavy).
+# `report` turns every complete pool into a preset in
+# opencode-model-router.overrides.jsonc, sorted cheapest first.
+#
+# reasoning_effort: low | medium | high
+#   The plugin's tier `effort` field is IGNORED for the `routerai` provider family
+#   (isOpenAIModel() only matches openai/, gpt-, o1/o3/o4), so the skill writes
+#   `reasoning: { effort: ... }` instead - that path is not family-gated.
+#   Values above `high` are clamped to `high` (ReasoningConfig stops there).
+#
+# The pool ceiling (config.json `pool_ceiling_rub`, 500 RUB per 1M tokens) is a
+# hard limit: a tier above it makes `report` refuse to write the overrides file.
+version: 1
+pools:
+  deepseek-flash-pro:
+    fast:
+      model: ~deepseek/deepseek-v4-flash-latest
+      reasoning_effort: low
+    medium:
+      model: ~deepseek/deepseek-v4-flash-latest
+      reasoning_effort: medium
+    heavy:
+      model: ~deepseek/deepseek-v4-pro-latest
+      reasoning_effort: high
+  glm-flash-deepseek-pro:
+    fast:
+      model: ~z-ai/glm-flash-latest
+      reasoning_effort: low
+    medium:
+      model: deepseek/deepseek-v3.2
+      reasoning_effort: medium
+    heavy:
+      model: ~deepseek/deepseek-v4-pro-latest
+      reasoning_effort: high

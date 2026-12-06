@@ -1,0 +1,368 @@
+# Tool contract — routerai_monitor.py
+
+Single file, stdlib only, Python 3.9-compatible syntax, UTF-8. Run from the skill
+folder.
+
+## Commands and exit codes
+
+| Command | Purpose | Exit codes |
+| --- | --- | --- |
+| `snapshot` | Store every chat model (one row per day, model, dim); archive the raw payload; compute matrix + presets. | 0 ok; non-zero on fetch/parse failure. |
+| `report` | Write + print `reports/<day>/report.md`; write the overrides file at the skill root. | 0 = no **selected** model's sum changed; 1 = at least one selected model's sum changed (**by design**); 2 = no snapshots in DB; 3 = a preset broke the ceiling, so the overrides file was refused. |
+| `chart` | Write `charts.html` (preset charts plus the Elo-vs-price scatter of matrix picks) + one `chart_<preset>.svg` per complete preset into `reports/<day>/`; delete legacy per-tier charts. | 0 ok; 2 = no snapshots in DB. |
+| `import <csv>` | Append historical points (`day,model_id,dim,value_rub_per_1m`). | 0 ok; 2 = file missing. |
+| `endpoints <model_id>` | Print per-provider `pricing` / `variable_pricings`. Read-only, no DB write. | 0 ok; 2 = fetch/HTTP error. |
+| `tiers` | Print the matrix and each cell's source. **DB-only.** | 0 ok; 2 = no snapshots. |
+| `pools` | Print each preset, resolved tiers, effort and ceiling status. **DB-only.** | 0 ok; 2 = no snapshots. |
+
+`tiers` and `pools` never hit the network — they read the last snapshot from the DB.
+(The previous `tiers` fetched; that is fixed.)
+
+## What `snapshot` stores
+
+- **Every chat model** in the catalogue — text-output models with per-token
+  `prompt` + `completion`, across all vendors (≈314 of ≈620 entries on 2026-12-06). Not
+  a curated shortlist.
+- A model is a "chat model" when `has_token_price()` holds and it is not an
+  image/video/3D/audio/rerank/embedding entry: `is_chat_model()` rejects any
+  `architecture.output_modalities` that is non-text and any `pricing` with `seconds`
+  or `model_3d`. A text model that merely accepts image **input** is kept.
+- Non-chat entries are **not** written to SQLite; they are preserved in
+  `data/raw/<timestamp>.json` untouched.
+- Aliases (`~…`) are never stored as rows; they resolve to the concrete model with
+  the same `(name, created)` and are recorded in `alias_map`.
+
+## Report section order
+
+1. `# RouterAI model prices — <day>` header: Day, Source, Rates, cost ceiling, matrix
+   ceiling, "Source of truth" (doc quotes + self-derived cross-check), snapshot days
+   on record, and catalogue counts (`<E> entries fetched, <C> chat models stored,
+   <E−C> non-chat kept in data/raw/ only`).
+2. `> Only 1 snapshot day so far — this is a single date, never a trend.` when there
+   is exactly one day.
+3. `## Cell format` — the model-class legend plus its sub-bullets (newest Arena-ranked
+   model of the declared tier at/below the cap; Arena-only eligibility; `text` default,
+   `webdev` fallback).
+4. `## Preset pools — RUB per 1M tokens` — one row per preset (`Preset | Models
+   (fast → medium → heavy) | Price`), sorted by total then name; `OVER CEILING` when a
+   tier breaks the ceiling.
+5. `## Sum (prompt + completion) — RUB per 1M tokens` — the single 3 × 10 matrix. Each
+   cell is `model (sum, #rank)`; the note says Sum is rounded once from the raw prices.
+   There are **no** per-dimension matrices.
+6. `## Alternatives` — grouped by vendor, one bullet per tier: the pick (`model — sum ₽
+   — <board> board — Elo — #rank`), then other same-tier under-cap models **newest
+   first** (`model — sum ₽ — Elo — #rank (board)`), then any `⚠ Alt:` flag. An empty
+   cell reads `Empty — <reason>` (`cheapest over budget: …` or `no ranked model under
+   500`).
+7. `## Unranked (excluded)` — chat models under the ceiling with no Arena row, sorted by
+   vendor then id; `None — …` when every under-cap model is ranked.
+8. `## Notes` — picks that are not the top scorer (`⚠ Alt:`), and every cell that fell
+   back to the `webdev` board.
+9. `## Charts` — `charts.html` (preset charts + Elo-vs-price scatter) plus one
+   `chart_<preset>.svg` line per preset.
+10. `## Changes since previous snapshot` — new / removed **selected** models and price
+    changes, all restricted to the selected set.
+11. `## Intraday reprices (same day)` — `model | dim | old ₽ | new ₽ | detected (UTC)`,
+    sorted by model id then `sum, input, output, cache_read, cache_write`;
+    `None recorded.` when empty.
+12. `## Selection audit` — `Tier | Vendor | Source | Resolved id | Model | ₽ sum | Arena
+    board | Arena rank`, one row per (tier, vendor); `Source` is `heuristic | override |
+    unresolved | empty`. Unresolved overrides are re-listed below it.
+13. `## Overrides file` — path, presets written / `activePreset`, then the identical
+    file text in a ```jsonc block (or a **Refused** notice on a ceiling violation).
+14. `## Data quality` — chat models stored, models selected, cells filled / empty,
+    unresolved overrides, distinct days, gaps per vendor, and any model that fills more
+    than one tier.
+
+Only **selected** models (a preset tier or a matrix cell) drive the "Changes" diff and
+the exit code. The other stored models are catalogue-wide monitoring only.
+
+## DB schema (`data/prices.db`)
+
+```sql
+CREATE TABLE snapshot(
+  id INTEGER PRIMARY KEY,
+  day TEXT NOT NULL UNIQUE,
+  fetched_at_utc TEXT NOT NULL,
+  source TEXT NOT NULL
+);
+CREATE TABLE price(
+  snapshot_id INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  model_id TEXT NOT NULL,
+  vendor TEXT NOT NULL,
+  family TEXT NOT NULL,
+  tier TEXT NOT NULL,
+  dim TEXT NOT NULL,
+  value_rub_per_1m REAL,
+  raw_value_rub REAL,
+  unit TEXT,
+  name TEXT,
+  created INTEGER,
+  is_rep INTEGER NOT NULL DEFAULT 0,
+  selected INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(day, model_id, dim)
+);
+CREATE TABLE reprice(
+  day TEXT NOT NULL,
+  model_id TEXT NOT NULL,
+  dim TEXT NOT NULL,
+  old_value REAL,
+  new_value REAL,
+  detected_at_utc TEXT NOT NULL
+);
+```
+
+Auxiliary tables: `nontoken(day, model_id, vendor, key, value_rub, unit)`,
+`alias_map(day, alias_id, concrete_id)`. `connect()` runs an additive migration:
+`ensure_column(price, selected, INTEGER NOT NULL DEFAULT 0)` upgrades a database made
+by an older version without dropping data.
+
+- `selected = 1` — the model is used by a preset tier or fills a matrix cell;
+  `selected = 0` — stored for catalogue-wide monitoring only.
+- `tier` on a stored row is the model's own **declared class** (`fast|medium|heavy` from
+  `classify_model`: `provider_tiers` first, `tier_keywords` fallback), **not** the cell
+  it may occupy. Reports and charts build the cell index from the Arena-scored fill and
+  `pools.yml`, so a model can serve several tiers even though it has one `tier` value.
+- `family = model_id` for stored chat models; `is_rep = 1` for every stored row.
+- `reprice` is append-only: same-day changes are recorded there and are NOT lost by the
+  per-(day, model, dim) UPSERT.
+
+Rule: after deleting imported rows, run `VACUUM` — a plain `DELETE` leaves old values
+in SQLite free pages until the file is rebuilt.
+
+## Money
+
+`value_rub_per_1m = raw_value_rub * 1_000_000`, quantized once to 2 dp with
+`decimal.Decimal` and `ROUND_HALF_UP`; `raw_value_rub` is the unrounded per-unit price.
+Sum is quantized once from the raw `prompt + completion`, so adding the rounded Input
+and Output cells can differ by 0.01.
+
+## Cell format
+
+Every filled matrix cell is one chosen model, rendered as `<model> (sum, #rank)`:
+
+| Cell | Text | What it means |
+| --- | --- | --- |
+| filled | `<name> (65.03, #166)` | the chosen model's sum price (2 dp) and its Arena rank on the board it was scored on. |
+| empty | `—` | no Arena-ranked model of that class for that vendor fits under the ceiling (reason in `## Alternatives`). |
+
+`<name>` is the catalogue `name` with the vendor prefix stripped (`Anthropic: Claude
+Haiku 5.5` → `Claude Haiku 5.5`). Numbers use 2 decimals, no thousands separator —
+the table header carries `RUB per 1M tokens`. A pipe in a name is replaced with `/`.
+There is a single **Sum (prompt + completion)** table; per-dimension matrices are no
+longer produced (`monitored_dims` is `["input","output","sum"]`, used only by
+`import`/reprices — not rendered as matrix tables).
+
+## Tier classification and the matrix fill
+
+`classify_model(cfg, model_id, name)` returns `fast | medium | heavy` — never from
+price:
+
+- **`provider_tiers` first.** It is keyed by the vendor prefix (`vendor_of(model_id)`)
+  and holds ordered `{contains, tier}` rules. The haystack is
+  `product_slug(model_id) + " " + short_name(name)`, lowercased. Rules are checked in
+  order; **first match wins**; an empty `contains` matches everything (catch-all). A
+  rule whose `tier` is not in `tier_order` is skipped.
+- **`tier_keywords` fallback.** Only when no `provider_tiers` rule matched: tokens come
+  from `product_slug(model_id) + " " + name`, lowercased, split on `[^a-z0-9.]+`, with
+  the vendor's own tokens removed. Checked **heavy → fast**; a token matches on
+  equality or prefix (`flash` matches `flashx`). `heavy` = `pro, max, ultra, prime,
+  opus, sol, astra, fable, wonder, r1, reasoning, thinking`; `fast` = `flash, lite,
+  mini, nano, small, air, edge, haiku, instant`. Anything unmatched is `medium`.
+
+`fill_matrix(cfg, rows, arena)` per (tier, vendor) keeps a candidate only when **all**
+hold:
+
+- `sum <= matrix_cap_rub` (500 ₽, prompt + completion);
+- not `is_excluded_id` (`exclude_id_tokens`);
+- not `is_excluded_family` (`exclude_families`: `gpt-oss, gemma, llama, contributor,
+  open, flashx`, matched against product slug + short name, so `open` does not knock out
+  `openai/…`);
+- `classify_model(...) == tier`;
+- `arena_of(arena, id)` is not `None` — **it has an Arena row** (text board preferred,
+  else webdev).
+
+Among candidates it sorts by `(-created, id)`: the **newest model wins**, ties by id.
+It returns alternatives (the rest, newest first) and raises a `⚠ Alt:` flag when the
+best older same-board sibling scores ≥10 Elo above the pick. Price is a **ceiling**,
+never a ranking signal.
+
+Arena data comes from `load_arena()`, which reads `data/arena_scores.csv` and
+`data/arena_aliases.csv`:
+
+- `arena_aliases.csv` (`arena_name, catalogue_id`) renames rows where the catalogue id
+  differs from Arena's name. **The alias always beats the CSV's own `catalogue_id`
+  column**; the CSV id is only a fallback.
+- Board is the row's `scale` (`text` | `webdev`); `arena_of()` prefers `text`, falling
+  back to `webdev` only when there is no text row. Within a board the lowest `rank`
+  wins. Rows that resolve to no catalogue id are dropped and can never make a model
+  eligible.
+
+`apply_overrides()` then lays `tiers.yml` `selection:` entries on top. An override
+above the cap is **kept** with a stderr warning (`override wins`); an override that
+does not resolve becomes source `unresolved` and the cell is cleared.
+
+## `tiers.yml` (version 3)
+
+```yaml
+version: 3
+heuristic: fill
+selection:
+  # fast:
+  #   GLM: ~z-ai/glm-flash-latest
+```
+
+`selection:` holds **overrides only**; `heuristic: fill` (default on) fills every cell
+not overridden. `heuristic: off` disables the fill. Unknown tier keys and unresolved
+ids warn on stderr and never crash. Cell sources: `heuristic` (Arena-scored fill),
+`override` (`tiers.yml`), `unresolved` (bad override id), `empty` (no eligible model).
+
+## `pools.yml` presets
+
+- Shape: `pools: { <preset>: { <tier>: { model: <ref>, reasoning_effort: low|medium|high } } }`.
+  One preset = exactly one model per tier.
+- `build_presets()` resolves each tier against the last snapshot. A preset is complete
+  (`total` set) only when every tier is `ok`.
+- Ceiling check: a resolved tier whose sum is above `pool_ceiling_rub` is a violation.
+  If **any** preset violates, `report` writes no overrides file and returns **3**; the
+  preset is still listed in `## Preset pools` as `OVER CEILING`.
+- `validate_effort()` clamps to the plugin's `low|medium|high` typing: `xhigh`/`max`
+  → `high`, empty → no effort, anything else unknown → `medium`.
+
+## The effort trap (authoritative)
+
+The OpenCode Model Router plugin's tier-level `effort` field is **ignored** for
+provider families it does not recognise:
+
+- `isOpenAIModel()` matches only `openai/`, `gpt-`, `o1`/`o3`/`o4`. For
+  `routerai/...` refs the plugin logs `tier <n>: effort ignored for unknown provider
+  family` and the tier runs at the provider default.
+- The working path is the per-tier `reasoning: { effort: "low"|"medium"|"high" }`
+  object, which is **not** family-gated — it sets `agent.options.reasoningEffort`.
+  The skill always writes `reasoning`, never a bare `effort`.
+- `ReasoningConfig.effort` is typed `low|medium|high`; values above are clamped to
+  `high`.
+- `readOnly` defaults to `true` for the fast tier.
+- The plugin's shipped `tiers.json` sets `costCeiling.multiple = 4`. A preset whose
+  tier-to-tier price ratio exceeds 4× can be refused or limited by the plugin's own
+  ceiling logic; the user must relax the shipped `costCeiling` (raise `multiple`, or
+  set it to `null`) when they copy a wider pool. The shipped `deepseek-flash-pro` is
+  1 : 1 : 2.64.
+
+## Charts
+
+- Charts are **per preset**. `cmd_chart` writes `charts.html` and, for every complete
+  preset, a static `chart_<slug>.svg` twin (`chart_slug()` lowercases and collapses
+  non-`[a-z0-9-]` to `-`). `chart` exits 0.
+- `charts.html` opens with an **Elo-vs-price scatter of the matrix picks only**:
+  `scatter_points()` emits one point per filled cell (vendor, tier, short model, sum,
+  Elo/rating, rank, board, colour), sorted by `(tier_rank, vendor_rank, model)` so it is
+  deterministic. x = sum RUB, linear 0–500 with 50-RUB gridlines; y = Elo. Text-board
+  points are filled, webdev points hollow/dashed; the Pareto frontier is computed over
+  text-board points only. The tooltip shows vendor, tier, model, sum, Elo, rank, board.
+- `LEGACY_CHARTS = [chart_small.svg, chart_medium.svg, chart_large.svg,
+  chart_ultra.svg]` are deleted on every chart rewrite.
+- `charts.html`: vanilla JS, no CDN, no network. The data is inlined as JSON in
+  `<script type="application/json" id="chart-data">`; `<` in the payload is escaped to
+  `\u003c`. The HTML must never contain a `<?xml?>` declaration.
+- Interactions: hover sets the tooltip (label + day + value), a click pins/unpins the
+  model name, a legend click toggles the line. A model used by two tiers is drawn
+  **once** and labelled `fast+medium` (labels built in `preset_series`).
+- With one day there is no `<polyline>` (a single point cannot form a line); the
+  styling shows on the markers and value labels, and a "not a trend" banner is drawn.
+
+## Chart colours and styles (`vendor_colors`, `vendor_styles`)
+
+Colour encodes the **vendor brand**, never the tier or model. The map lives in
+`config.json` under `vendor_colors` (display vendor name → hex) and is edited there
+with no code change. The same hex drives the line stroke, marker fill, value label and
+legend swatch in the SVG, and the series colour in `charts.html`. A second, non-colour
+channel (`dash` + `marker`) in `vendor_styles` disambiguates close colours.
+
+| Vendor | Hex | Dash | Marker |
+| --- | --- | --- | --- |
+| Anthropic | `#D97757` | `none` | `circle` |
+| OpenAI | `#10A37F` | `none` | `circle` |
+| DeepSeek | `#4D6BFE` | `none` | `circle` |
+| Kimi | `#111111` | `none` | `circle` |
+| Meta | `#0082FB` | `none` | `circle` |
+| Qwen | `#615CED` | `6 3` | `square` |
+| GLM | `#3859FF` | `2 2` | `triangle` |
+| Google | `#4285F4` | `none` | `circle` |
+| MiniMax | `#F04E23` | `none` | `circle` |
+| xAI | `#000000` | `4 2` | `diamond` |
+
+Column and legend order is `display_vendor_order`: `Anthropic, OpenAI, DeepSeek, Kimi,
+Meta, Qwen, GLM, Google, MiniMax, xAI`. A vendor missing from `vendor_colors` falls
+back to grey `#888888` with one stderr warning (`warning: no vendor_colors entry for
+<vendor>; using #888888`); a vendor missing from `vendor_styles` falls back to
+`dash=none, marker=circle` with no warning.
+
+## The overrides file
+
+`build_overrides_text()` produces `opencode-model-router.overrides.jsonc` at the skill
+root (`ROOT / cfg["overrides_filename"]`), rewritten every run — a stable path, not
+per-day. It is deterministic:
+
+- Only complete, non-violating presets, sorted by `(total, name)` (cheapest first).
+- Each preset is preceded by a `// <total> ₽ per 1M tokens (<a> fast + <b> medium +
+  <c> heavy)` comment.
+- Each tier entry is `"model": "<provider>/<requested id>"`, plus
+  `"reasoning": { "effort": … }` when an effort is set, plus `"costRatio"` (1 for the
+  cheapest tier, the tier's price ÷ the cheapest tier's price otherwise, rounded to 2
+  dp).
+- `"activePreset"` is the cheapest preset (or `""` when none).
+- A commented block lists the `~…-latest` model ids to register in `opencode.jsonc`
+  (`"<id>": {}` per line) and the effort-trap caveat.
+- The report embeds byte-identical text in a ```jsonc block under `## Overrides file`.
+
+When any preset violates `pool_ceiling_rub`, nothing is written, the report shows a
+**Refused** notice listing each offending tier, and `report` returns **3**.
+
+## Determinism contract
+
+Output depends only on stored data, never on wall-clock or randomness:
+
+- All iteration is over sorted keys and fixed tier/vendor orders.
+- Money is fixed to 2 dp (`Decimal` `ROUND_HALF_UP`, applied once to the raw per-token
+  price).
+- No wall-clock or random id appears in `report.md`, `charts.html`, the `chart_*.svg`
+  files, or the overrides text. The only timestamp in any artefact is the raw archive
+  filename (`data/raw/<ts>.json`).
+- SVG x positions derive from the sorted snapshot `day` list.
+- Re-running `snapshot` the same day overwrites (DELETE-then-INSERT keyed by day), so
+  no duplicate rows accumulate. A byte-identical same-day payload does not create a
+  second archive (`archive: unchanged since <ts>, not re-written`); an intraday price
+  change writes a new archive, since that change is real history.
+- Rerunning `report` and `chart` against an unchanged DB produces **byte-identical**
+  `report.md`, `charts.html`, `chart_*.svg`, and the overrides file.
+
+## Extending the vendor list
+
+Edit `config.json`; no code change:
+
+- `display_names` — author prefix → display name (also matches `tiers.yml`/`pools.yml`
+  keys, which are display names).
+- `display_vendor_order` — column order in the tables and legend.
+- `tier_order` — tier row order and the set of valid tier keys.
+- `provider_tiers` — per-vendor ordered `{contains, tier}` rules (the primary tier
+  source); `tier_keywords` — the fallback name-token scan.
+- `exclude_families`, `exclude_id_tokens` — models that may never fill a cell.
+- `matrix_cap_rub`, `pool_ceiling_rub` — matrix and preset ceilings.
+- `vendor_colors`, `vendor_styles` — chart styling.
+- `monitored_dims` — `["input","output","sum"]`; drives `import`/reprices only, not a
+  rendered per-dimension matrix. `dim_sources` maps a dim to its `pricing` key
+  (including `cache_read` → `input_cache_read`, `cache_write` → `input_cache_write`).
+
+The Arena snapshot itself is data, not config: `data/arena_scores.csv` (boards) and
+`data/arena_aliases.csv` (renames). Edit those files to change eligibility.
+
+## Currency (verified, not inferred)
+
+Prices are **RUB (₽) per 1M tokens** straight from the RouterAI API; no FX conversion
+is ever applied. The report states the source quotes and ends the "Source of truth"
+list with a cross-check derived at report time from the current payload (never
+hard-coded): `<model id> pricing.prompt <raw> × 1e6 = <value> ₽`, using the first
+monitored id (sorted) whose `pricing.prompt > 0`. `config.json` carries the doc quotes
+under `currency_note`. Do not add a network call just to re-check this.

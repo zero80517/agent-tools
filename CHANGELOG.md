@@ -2,6 +2,26 @@
 
 This project uses [Semantic Versioning](https://semver.org/). The current version is also in [VERSION](VERSION).
 
+## 0.3.0 - 2026-12-06
+
+### Added
+
+- **routerai-monitor skill**: DIY skill for RouterAI price monitoring and OpenCode Model Router preset generation
+- **Optional Model Router setup**: `.opencode/INSTALL.md` documents the `opencode-model-router` plugin as an alternative to this project's agents, with a warning about the mid-tier model
+- **`general` agent**: documented next to `worker` and `explore`, and set to the same model as `worker`
+- **Comparison images**: token usage, cost and request generation charts in `attachments/`
+- **`.gitignore`**: ignores `__pycache__`
+
+### Changed
+
+- **README.md**: plugin tiers marked optional, `general` row added, plugin note replaced by one line under the Agents table
+- **.opencode/INSTALL.md**: two exclusive setups, replacing the duplicated plugin, migration and verification sections
+- **sources.json**: restored the `git-commit` commit hash
+
+### Removed
+
+- Standalone plugin, migration, configuration-example and agent-instruction sections from `.opencode/INSTALL.md`
+
 ## 0.2.0 - 2026-11-26
 
 ### Added

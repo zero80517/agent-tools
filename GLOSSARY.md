@@ -31,3 +31,11 @@ _Avoid_: Dependency
 **External project**:
 Someone else's whole collection that is used in full, so this collection only says how to install it.
 _Avoid_: Vendored project
+
+**Model Router plugin**:
+An OpenCode plugin that generates the `@fast`, `@medium` and `@heavy` agents and routes work between them. An alternative to this project's agents, never used with them.
+_Avoid_: Router, tier plugin
+
+**Tier**:
+One of `@fast`, `@medium`, `@heavy`: an agent that the Model Router plugin generates and delegates to.
+_Avoid_: Level, class

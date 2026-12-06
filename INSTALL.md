@@ -62,7 +62,9 @@ The steps depend on the harness: [Claude Code](.claude/INSTALL.md#superpowers) Â
 
 ## 4. Install the agents (OpenCode only)
 
-See [OpenCode](.opencode/INSTALL.md#agents). This includes [choosing the models](.opencode/INSTALL.md#models) for `worker` and `explore`.
+See [OpenCode](.opencode/INSTALL.md#agents). This includes [choosing the models](.opencode/INSTALL.md#models) for `worker` and `explore`; `general` uses `worker`'s model.
+
+Or skip this step and use the [Model Router plugin](.opencode/INSTALL.md#model-router-plugin) instead â€” pick one, not both.
 
 ## Finish
 

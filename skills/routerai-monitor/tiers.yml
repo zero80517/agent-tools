@@ -1,0 +1,19 @@
+# RouterAI matrix selection.
+#
+# Every (tier, vendor) cell is filled by a NAME-CLASS heuristic, never by price:
+#   fast   <- flash / lite / mini / nano / small / air / edge / haiku / instant
+#   heavy  <- pro / max / ultra / prime / opus / sol / astra / fable / wonder / r1
+#   medium <- everything else (the default)
+# Within one cell the priciest model of that class at or below
+# config.json `matrix_cap_rub` (500 RUB per 1M tokens, prompt + completion) wins.
+#
+# `selection:` holds OVERRIDES only: uncomment a line to pin that cell, the
+# heuristic keeps filling the rest. An override above the cap is kept with a
+# warning (the matrix is a landscape view; the pools have the hard ceiling).
+version: 3
+heuristic: fill
+selection:
+  # fast:
+  #   GLM: ~z-ai/glm-flash-latest
+  # heavy:
+  #   DeepSeek: ~deepseek/deepseek-v4-pro-latest
