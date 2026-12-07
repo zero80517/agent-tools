@@ -56,11 +56,45 @@ for src in skills/*/; do
 done
 ```
 
-## 3. Install superpowers
+## 3. Set up the VS Code MCP bridge
+
+This connects the agent to a VS Code window you already have open.
+
+This project ships only the skill and its Python helper, `skills/vscode-mcp/vscode-workspace.py`. The MCP server (`@vscode-mcp/vscode-mcp-server` on npm) and the VS Code extension come from upstream: [tjx666/vscode-mcp](https://github.com/tjx666/vscode-mcp).
+
+**Extension.** Install `YuTengjing.vscode-mcp-bridge` from the Marketplace or from Open VSX, in the VS Code instance that has your project open. It needs VS Code 1.102 or newer. A folder or workspace must be open in that window; with none, the extension starts no socket and every tool call fails.
+
+**Server.** Register the server with the harness you use. In OpenCode, add this to the `mcp` key of your global config:
+
+```json
+"mcp": {
+  "vscode": {
+    "type": "local",
+    "enabled": true,
+    "command": ["npx", "-y", "@vscode-mcp/vscode-mcp-server@latest"]
+  }
+}
+```
+
+In Claude Code:
+
+```bash
+claude mcp add vscode-mcp -- npx -y @vscode-mcp/vscode-mcp-server@latest
+```
+
+Upstream also covers Cursor, Codex and Gemini CLI in its [README](https://github.com/tjx666/vscode-mcp#readme).
+
+**Troubleshooting the connection.** These are the four usual causes, in rough order of frequency: the extension is not installed in the VS Code instance that has the project open; no folder or workspace is open in that window; the extension and server versions do not match, which `health_check` reports along with the upgrade step; or the tool set was trimmed with `--disable-tools` / `--enable-tools` or with `VSCODE_MCP_DISABLED_TOOLS` / `VSCODE_MCP_ENABLED_TOOLS`.
+
+To try the tools without a harness, run `npx -y @vscode-mcp/vscode-mcp-cli`. It exposes the same eight tools as subcommands, for example `vscode-cli get-diagnostics`, and its `--workspace` defaults to the current directory.
+
+On Windows, the MCP tool `list_workspaces` cannot see named pipes and reports none. Use the helper to find the workspace path and pass it unchanged; [the skill](skills/vscode-mcp/SKILL.md) explains why.
+
+## 4. Install superpowers
 
 The steps depend on the harness: [Claude Code](.claude/INSTALL.md#superpowers) · [OpenCode](.opencode/INSTALL.md#superpowers)
 
-## 4. Install the agents (OpenCode only)
+## 5. Install the agents (OpenCode only)
 
 See [OpenCode](.opencode/INSTALL.md#agents). This includes [choosing the models](.opencode/INSTALL.md#models) for `worker` and `explore`; `general` uses `worker`'s model.
 
@@ -76,4 +110,4 @@ Then delete the temporary clone, including `.git`:
 Remove-Item -Recurse -Force "$env:TEMP\agent-tools"
 ```
 
-To update later, repeat steps 1, 2 and 4. External projects update as described in your harness file.
+To update later, repeat steps 1, 2 and 5. External projects update as described in your harness file.

@@ -2,6 +2,12 @@
 
 This project uses [Semantic Versioning](https://semver.org/). The current version is also in [VERSION](VERSION).
 
+## 0.3.2 - 2026-12-07
+
+### Added
+
+- **`vscode-mcp` skill**: DIY skill that drives the VS Code MCP Bridge — LSP diagnostics, symbols, references, renaming, opening files and running commands
+
 ## 0.3.1 - 2026-12-06
 
 ### Added
