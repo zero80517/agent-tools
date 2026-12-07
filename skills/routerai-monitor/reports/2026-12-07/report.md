@@ -3,8 +3,8 @@
 - Day (latest snapshot): **2026-12-07**
 - Source: https://routerai.ru/api/v1/models
 - Rates: RUB per 1M tokens (currency per RouterAI docs, no FX conversion)
-- Cost ceiling (preset pools): 500.00 ₽ per 1M tokens, sum of prompt + completion
-- Matrix ceiling: 500.00 ₽ per 1M tokens
+- Cost ceiling (preset pools, per tier): fast 500.00, medium 500.00, heavy 1000.00 ₽ per 1M tokens, sum of prompt + completion
+- Matrix ceiling (per tier): fast 500.00, medium 500.00, heavy 1000.00 ₽ per 1M tokens
 - Source of truth:
   - routerai.ru/llms-full.txt ~7655: list_models gives ₽ per 1M tokens; get_model / list_model_endpoints give ₽ per pricing_units unit
   - routerai.ru/llms-full.txt ~841: pricing = ₽ for this provider
@@ -14,22 +14,22 @@
 
 ## Cell format
 
-A cell is filled by the **newest Arena-ranked model of the right class at or below 500.00 ₽** (prompt + completion). Class is declared per provider in `config.json` (`provider_tiers`); a model is eligible only when it has an Arena row, and legacy/excluded families never fill a cell.
+A cell is filled by the **newest Arena-ranked model of the right class at or below that tier's matrix cap (fast 500.00, medium 500.00, heavy 1000.00 ₽)** (prompt + completion). Class is declared per provider in `config.json` (`provider_tiers`); a model is eligible only when it has an Arena row, and legacy/excluded families never fill a cell.
 
 - `<model>` is the catalogue name with the vendor prefix stripped (e.g. `Claude Haiku 5.5`).
 - `<sum>` is that model's sum price, 2 decimals, `₽` per 1M tokens.
 - `Elo`/`#rank` come from the Arena board; `text` is the default board and `webdev` is a different scale, used only when the model has no text row.
-- An empty cell renders as `—`: no Arena-ranked model of that class for that vendor fits under 500.00 ₽.
+- An empty cell renders as `—`: no Arena-ranked model of that class for that vendor fits under that tier's cap (fast 500.00, medium 500.00, heavy 1000.00 ₽).
 
 ## Preset pools — RUB per 1M tokens
 
 | Preset | Models (fast → medium → heavy) | Price |
 |---|---|---|
-| glm-flash-ds-flash-pro | fast: GLM 5.3 Flash @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | OVER CEILING |
-| deepseek-flash-pro | fast: DeepSeek V4.1 Flash 1017 @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | OVER CEILING |
-| glm-haiku-deepseek | fast: GLM 5.3 Flash @low → medium: Claude Haiku 5.5 @medium → heavy: DeepSeek V4 Pro 0813 @high | OVER CEILING |
+| glm-flash-ds-flash-pro | fast: GLM 5.3 Flash @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 642.97 |
+| deepseek-flash-pro | fast: DeepSeek V4.1 Flash 1017 @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 658.58 |
+| glm-haiku-deepseek | fast: GLM 5.3 Flash @low → medium: Claude Haiku 5.5 @medium → heavy: DeepSeek V4 Pro 0813 @high | 674.62 |
 
-> Price is the sum of the three tiers' sum prices. Every tier must stay at or below 500.00 ₽; a preset that breaks the ceiling is refused by `report` (the overrides file is not written) but still listed here.
+> Price is the sum of the three tiers' sum prices. Each tier has its own ceiling (fast 500.00, medium 500.00, heavy 1000.00 ₽); a tier over its ceiling is flagged OVER CEILING but never blocks `report` — the overrides file is still written.
 
 ## Sum (prompt + completion) — RUB per 1M tokens
 
@@ -37,7 +37,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 |---|---|---|---|---|---|---|---|---|---|---|
 | fast | Claude Haiku 5.5 (65.03, #166) | GPT-6 Luna (65.03, #176) | DeepSeek V4.1 Flash (66.77, #42) | — | Muse Ember (65.03, #48) | Qwen3.8 Flash (67.20, #33) | GLM 5.3 Flash (17.77, #32) | Gemini 3.8 Flash (487.76, #11) | MiniMax M3.1 Flash (73.16, #49) | — |
 | medium | — | — | 💩 DeepSeek V3.2 (69.37, #110) | Kimi K2.7 Code (390.21, #87) | Muse Glimmer 30B (162.59, #177) | Qwen4 35B A3B (31.43, #56) | GLM 5.3 (150.64, #30) | — | MiniMax M3 (128.99, #104) | Grok 4.3 (447.12, #168) |
-| heavy | — | — | — | — | — | — | — | — | — | — |
+| heavy | — | — | DeepSeek V4 Pro 0813 (591.82, #53) | Kimi K3.1 Pro (871.47, #45) | — | Qwen4 Max (617.83, #9) | — | Gemini 4 Hydrogen (975.52, #9) | — | — |
 
 > Each cell is `model (sum, #rank)`. Sum is rounded once from the raw per-token prices. Full picks, Elo and priced alternatives are under `## Alternatives`.
 
@@ -73,7 +73,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 
 - **medium** — 💩 DeepSeek V3.2 — 69.37 ₽ — text board — Elo 1424.5 — #110
 
-- **heavy** — Empty — cheapest over budget: DeepSeek V4 Pro 0813 591.82 ₽
+- **heavy** — DeepSeek V4 Pro 0813 — 591.82 ₽ — text board — Elo 1451.3 — #53
 
 
 ### Kimi
@@ -83,7 +83,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 - **medium** — Kimi K2.7 Code — 390.21 ₽ — webdev board — Elo 1474.8 — #87
   - Kimi K2.6 — 237.38 ₽ — Elo 1455.5 — #49 (text)
 
-- **heavy** — Empty — cheapest over budget: Kimi K3.1 Pro 871.47 ₽
+- **heavy** — Kimi K3.1 Pro — 871.47 ₽ — text board — Elo 1458.9 — #45
 
 
 ### Meta
@@ -103,7 +103,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
   - Qwen3.8 27B — 132.78 ₽ — Elo 1437.7 — #85 (text)
   - Qwen3.5 397B A17B — 295.91 ₽ — Elo 1437.6 — #86 (text)
 
-- **heavy** — Empty — cheapest over budget: Qwen4 Max 617.83 ₽
+- **heavy** — Qwen4 Max — 617.83 ₽ — webdev board — Elo 1748.9 — #9
 
 
 ### GLM
@@ -113,7 +113,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 - **medium** — GLM 5.3 — 150.64 ₽ — text board — Elo 1474.6 — #30
   - GLM 5.1 — 390.21 ₽ — Elo 1462.3 — #43 (text)
 
-- **heavy** — Empty — no ranked model under 500
+- **heavy** — Empty — no ranked model under 1000
 
 
 ### Google
@@ -124,7 +124,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 
 - **medium** — Empty — no ranked model under 500
 
-- **heavy** — Empty — cheapest over budget: Gemini 4 Hydrogen 975.52 ₽
+- **heavy** — Gemini 4 Hydrogen — 975.52 ₽ — text board — Elo 1502.1 — #9
 
 
 ### MiniMax
@@ -133,7 +133,7 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 
 - **medium** — MiniMax M3 — 128.99 ₽ — text board — Elo 1426.2 — #104
 
-- **heavy** — Empty — no ranked model under 500
+- **heavy** — Empty — no ranked model under 1000
 
 
 ### xAI
@@ -142,12 +142,12 @@ A cell is filled by the **newest Arena-ranked model of the right class at or bel
 
 - **medium** — Grok 4.3 — 447.12 ₽ — text board — Elo 1396.8 — #168
 
-- **heavy** — Empty — no ranked model under 500
+- **heavy** — Empty — no ranked model under 1000
 
 
 ## Unranked (excluded)
 
-Models under 500.00 ₽ with no Arena row — never eligible for a cell:
+Models within their tier's cap (fast 500.00, medium 500.00, heavy 1000.00 ₽) with no Arena row — never eligible for a cell:
 
 - deepseek/deepseek-chat — 131.15 ₽ — DeepSeek V3 — tier medium
 - deepseek/deepseek-chat-v3-0324 — 135.49 ₽ — DeepSeek V3 0324 — tier medium
@@ -172,6 +172,7 @@ Models under 500.00 ₽ with no Arena row — never eligible for a cell:
 - z-ai/glm-5.2 — 140.91 ₽ — GLM 5.2 — tier medium
 - z-ai/glm-5.3-flashx — 193.15 ₽ — GLM 5.3 FlashX — tier fast
 - z-ai/glm-5.3-flashx-legal — 175.59 ₽ — GLM 5.3 FlashX Legal — tier fast
+- z-ai/glm-5.3-prime — 754.41 ₽ — GLM 5.3 Prime — tier heavy
 - google/gemini-2.5-flash-lite — 54.20 ₽ — Gemini 2.5 Flash Lite — tier fast
 - google/gemini-3-flash-preview — 379.37 ₽ — Gemini 3 Flash Preview — tier fast
 - google/gemini-3.1-flash-lite — 189.69 ₽ — Gemini 3.1 Flash Lite — tier fast
@@ -235,7 +236,9 @@ Models under 500.00 ₽ with no Arena row — never eligible for a cell:
 - qwen/qwen3.6-flash — 142.26 ₽ — Qwen3.6 Flash — tier fast
 - qwen/qwen3.6-plus — 246.59 ₽ — Qwen3.6 Plus — tier medium
 - qwen/qwen3.7-flash — 17.34 ₽ — Qwen3.7 Flash — tier fast
+- qwen/qwen3.7-max — 639.51 ₽ — Qwen3.7 Max — tier heavy
 - qwen/qwen3.7-plus — 173.43 ₽ — Qwen3.7 Plus — tier medium
+- qwen/qwen3.8-max-0902 — 867.13 ₽ — Qwen3.8 Max (0902) — tier heavy
 - qwen/qwen3.8-omni-flash — 67.20 ₽ — Qwen3.8 Omni Flash — tier fast
 - x-ai/grok-4.20 — 406.47 ₽ — Grok 4.20 — tier medium
 - x-ai/grok-4.20-multi-agent — 406.47 ₽ — Grok 4.20 Multi-Agent — tier medium
@@ -243,7 +246,7 @@ Models under 500.00 ₽ with no Arena row — never eligible for a cell:
 ## Notes
 
 - fast / OpenAI — newest pick is not the top scorer; Alt: GPT-5.6 Luna 151.75 ₽, Elo 1430.9 (#96)
-- `webdev` board used for medium/Kimi, fast/Meta, fast/MiniMax, fast/Qwen, medium/Qwen — a different scale from `text`, not directly comparable and excluded from the chart frontier.
+- `webdev` board used for medium/Kimi, fast/Meta, fast/MiniMax, fast/Qwen, heavy/Qwen, medium/Qwen — a different scale from `text`, not directly comparable and excluded from the chart frontier.
 
 ## Charts
 
@@ -306,44 +309,88 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 | medium | xAI | heuristic | x-ai/grok-4.3 | Grok 4.3 | 447.12 | text | 168 |
 | heavy | Anthropic | empty | — | — | — | — | — |
 | heavy | OpenAI | empty | — | — | — | — | — |
-| heavy | DeepSeek | empty | — | — | — | — | — |
-| heavy | Kimi | empty | — | — | — | — | — |
+| heavy | DeepSeek | heuristic | deepseek/deepseek-v4-pro-0813 | DeepSeek V4 Pro 0813 | 591.82 | text | 53 |
+| heavy | Kimi | heuristic | moonshotai/kimi-k3.1-pro | Kimi K3.1 Pro | 871.47 | text | 45 |
 | heavy | Meta | empty | — | — | — | — | — |
-| heavy | Qwen | empty | — | — | — | — | — |
+| heavy | Qwen | heuristic | qwen/qwen4-max | Qwen4 Max | 617.83 | webdev | 9 |
 | heavy | GLM | empty | — | — | — | — | — |
-| heavy | Google | empty | — | — | — | — | — |
+| heavy | Google | heuristic | google/gemini-4-hydrogen | Gemini 4 Hydrogen | 975.52 | text | 9 |
 | heavy | MiniMax | empty | — | — | — | — | — |
 | heavy | xAI | empty | — | — | — | — | — |
 
 ## Overrides file
 
 - Path: `opencode-model-router.overrides.jsonc` (skill root; rewrite of the same file every run)
+- Presets written: 3, cheapest first; `activePreset` = `glm-flash-ds-flash-pro` (642.97 ₽).
+- The provider-registration snippet and the `effort` caveat are comments at the top of the file.
 
-**Refused: a preset breaks the 500.00 ₽ ceiling, so the overrides file was not written.**
+```jsonc
+// Generated by the routerai-monitor skill — do not edit by hand;
+// edit pools.yml and re-run `report` instead.
+// Copy over ~/.config/opencode/opencode-model-router.overrides.jsonc
+// Prices: RUB per 1M tokens (prompt + completion), snapshot 2026-12-07.
+//
+// IMPORTANT: a tier's `effort` field is IGNORED for provider families the
+// plugin does not recognise, and `routerai` is one of them: isOpenAIModel()
+// only matches openai/, gpt-, o1/o3/o4, so `effort` is dropped with a
+// warning and the tier silently runs at the provider default.
+// `reasoning: { effort: ... }` is NOT family-gated: it sets
+// agent.options.reasoningEffort, which is why every tier below uses it.
+//
+// NOTE: this preset exceeds the plugin's default costCeiling.multiple (4).
+// That ceiling is escalation-only (it never blocks loading a preset), but
+// the expensive tier cannot be auto-escalated into. Raise it in the same
+// file with: "enforcement": { "escalate": { "costCeiling": { "multiple": <n> } } }
+//
 
-- `deepseek-flash-pro` tier heavy: `deepseek/deepseek-v4-pro-0813` at 591.82 ₽
-- `glm-flash-ds-flash-pro` tier heavy: `deepseek/deepseek-v4-pro-0813` at 591.82 ₽
-- `glm-haiku-deepseek` tier heavy: `deepseek/deepseek-v4-pro-0813` at 591.82 ₽
+// Required provider registration in opencode.jsonc:
+//   "~anthropic/claude-haiku-latest": {}
+//   "~deepseek/deepseek-v4-flash-latest": {}
+//   "~deepseek/deepseek-v4-pro-latest": {}
+//   "~z-ai/glm-flash-latest": {}
+
+{
+  "presets": {
+    // 642.97 ₽ per 1M tokens (17.77 fast + 33.38 medium + 591.82 heavy)
+    "glm-flash-ds-flash-pro": {
+      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1.88 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 33.3 }
+    },
+    // 658.58 ₽ per 1M tokens (33.38 fast + 33.38 medium + 591.82 heavy)
+    "deepseek-flash-pro": {
+      "fast": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 17.73 }
+    },
+    // 674.62 ₽ per 1M tokens (17.77 fast + 65.03 medium + 591.82 heavy)
+    "glm-haiku-deepseek": {
+      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/~anthropic/claude-haiku-latest", "reasoning": { "effort": "medium" }, "costRatio": 3.66 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 33.3 }
+    }
+  },
+  "activePreset": "glm-flash-ds-flash-pro"
+}
+```
 
 ## Data quality
 
 - Chat models stored: 314
-- Models selected (preset or matrix): 17
-- Cells filled: 15 / 30
-- Cells empty: 15
+- Models selected (preset or matrix): 20
+- Cells filled: 19 / 30
+- Cells empty: 11
 - Unresolved overrides: 0
 - Distinct snapshot days on record: 4
 
-Gaps — no model of that class under 500.00 ₽:
+Gaps — no model of that class under that tier's cap (fast 500.00, medium 500.00, heavy 1000.00 ₽):
 
 - Anthropic: no medium, heavy
 - OpenAI: no medium, heavy
-- DeepSeek: no heavy
-- Kimi: no fast, heavy
+- Kimi: no fast
 - Meta: no heavy
-- Qwen: no heavy
 - GLM: no heavy
-- Google: no medium, heavy
+- Google: no medium
 - MiniMax: no heavy
 - xAI: no fast, heavy
 

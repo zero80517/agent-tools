@@ -8,13 +8,13 @@ folder.
 | Command | Purpose | Exit codes |
 | --- | --- | --- |
 | `snapshot` | Store every chat model (one row per day, model, dim); archive the raw payload; compute matrix + presets. | 0 ok; non-zero on fetch/parse failure. |
-| `report` | Write + print `reports/<day>/report.md`; write the overrides file at the skill root. | 0 = no **selected** model's sum changed; 1 = at least one selected model's sum changed (**by design**); 2 = no snapshots in DB; 3 = a preset broke the ceiling, so the overrides file was refused. |
+| `report` | Write + print `reports/<day>/report.md`; write the overrides file at the skill root. | 0 = no **selected** model's sum changed; 1 = at least one selected model's sum changed (**by design**); 2 = no snapshots in DB. Over-budget presets are warnings, never a refusal, so there is no 3. |
 | `chart` | Write `charts.html` (preset charts plus the Elo-vs-price scatter of matrix picks) + one `chart_<preset>.svg` per complete preset into `reports/<day>/`; delete legacy per-tier charts. | 0 ok; 2 = no snapshots in DB. |
 | `import <csv>` | Append historical points (`day,model_id,dim,value_rub_per_1m`). | 0 ok; 2 = file missing. |
 | `endpoints <model_id>` | Print per-provider `pricing` / `variable_pricings`. Read-only, no DB write. | 0 ok; 2 = fetch/HTTP error. |
 | `tiers` | Print the matrix and each cell's source. **DB-only.** | 0 ok; 2 = no snapshots. |
-| `pools` | Print each preset, resolved tiers, effort and ceiling status. **DB-only.** | 0 ok; 2 = no snapshots. |
-| `apply <preset>` | Regenerate the live overrides file in `--opencode-dir` with that `activePreset` and patch `opencode.jsonc` (`model`, `agent.explore.model`, `agent.general.model`, missing `provider.routerai.models` keys). **DB-only.** | 0 ok; 2 = unknown preset / no snapshots; 3 = incomplete or over-ceiling preset; 4 = write/verification failure. |
+| `pools` | Print each preset, resolved tiers, effort and ceiling status. **DB-only.** | 0 ok; 2 = no snapshots. Ceiling status is informational; no ceiling refusal. |
+| `apply <preset>` | Regenerate the live overrides file in `--opencode-dir` with that `activePreset` and patch `opencode.jsonc` (`model`, `agent.explore.model`, `agent.general.model`, missing `provider.routerai.models` keys). **DB-only.** | 0 ok (over-ceiling tiers warn, do not block); 2 = unknown preset / no snapshots; 3 = unresolved preset (a tier's model ref does not resolve); 4 = write/verification failure. |
 
 `tiers`, `pools` and `apply` never hit the network — they read the last snapshot from
 the DB. (The previous `tiers` fetched; that is fixed.)
@@ -39,18 +39,18 @@ library. Run it with `python -m unittest discover -s scripts -p "test_apply.py"`
 
 ## Report section order
 
-1. `# RouterAI model prices — <day>` header: Day, Source, Rates, cost ceiling, matrix
-   ceiling, "Source of truth" (doc quotes + self-derived cross-check), snapshot days
-   on record, and catalogue counts (`<E> entries fetched, <C> chat models stored,
-   <E−C> non-chat kept in data/raw/ only`).
+1. `# RouterAI model prices — <day>` header: Day, Source, Rates, per-tier cost ceilings,
+   per-tier matrix ceilings, "Source of truth" (doc quotes + self-derived cross-check),
+   snapshot days on record, and catalogue counts (`<E> entries fetched, <C> chat models
+   stored, <E−C> non-chat kept in data/raw/ only`).
 2. `> Only 1 snapshot day so far — this is a single date, never a trend.` when there
    is exactly one day.
 3. `## Cell format` — the model-class legend plus its sub-bullets (newest Arena-ranked
-   model of the declared tier at/below the cap; Arena-only eligibility; `text` default,
-   `webdev` fallback).
+   model of the declared tier at/below that tier's cap; Arena-only eligibility; `text`
+   default, `webdev` fallback).
 4. `## Preset pools — RUB per 1M tokens` — one row per preset (`Preset | Models
    (fast → medium → heavy) | Price`), sorted by total then name; `OVER CEILING` when a
-   tier breaks the ceiling.
+   tier breaks its cap (a warning, not a refusal).
 5. `## Sum (prompt + completion) — RUB per 1M tokens` — the single 3 × 10 matrix. Each
    cell is `model (sum, #rank)`; the note says Sum is rounded once from the raw prices.
    There are **no** per-dimension matrices.
@@ -58,9 +58,9 @@ library. Run it with `python -m unittest discover -s scripts -p "test_apply.py"`
    — <board> board — Elo — #rank`), then other same-tier under-cap models **newest
    first** (`model — sum ₽ — Elo — #rank (board)`), then any `⚠ Alt:` flag. An empty
    cell reads `Empty — <reason>` (`cheapest over budget: …` or `no ranked model under
-   500`).
-7. `## Unranked (excluded)` — chat models under the ceiling with no Arena row, sorted by
-   vendor then id; `None — …` when every under-cap model is ranked.
+   the tier cap`).
+7. `## Unranked (excluded)` — chat models under their tier's ceiling with no Arena row,
+   sorted by vendor then id; `None — …` when every under-cap model is ranked.
 8. `## Notes` — picks that are not the top scorer (`⚠ Alt:`), and every cell that fell
    back to the `webdev` board.
 9. `## Charts` — `charts.html` (preset charts + Elo-vs-price scatter) plus one
@@ -74,7 +74,9 @@ library. Run it with `python -m unittest discover -s scripts -p "test_apply.py"`
     board | Arena rank`, one row per (tier, vendor); `Source` is `heuristic | override |
     unresolved | empty`. Unresolved overrides are re-listed below it.
 13. `## Overrides file` — path, presets written / `activePreset`, then the identical
-    file text in a ```jsonc block (or a **Refused** notice on a ceiling violation).
+    file text in a ```jsonc block. The file is **always written** when presets exist and
+    resolve; over-budget presets appear as warnings and per-tier comments, never as a
+    refusal or a **Refused** notice.
 14. `## Data quality` — chat models stored, models selected, cells filled / empty,
     unresolved overrides, distinct days, gaps per vendor, and any model that fills more
     than one tier.
@@ -150,7 +152,7 @@ Every filled matrix cell is one chosen model, rendered as `<model> (sum, #rank)`
 | Cell | Text | What it means |
 | --- | --- | --- |
 | filled | `<name> (65.03, #166)` | the chosen model's sum price (2 dp) and its Arena rank on the board it was scored on. |
-| empty | `—` | no Arena-ranked model of that class for that vendor fits under the ceiling (reason in `## Alternatives`). |
+| empty | `—` | no Arena-ranked model of that class for that vendor fits under the tier's cap (reason in `## Alternatives`). |
 
 `<name>` is the catalogue `name` with the vendor prefix stripped (`Anthropic: Claude
 Haiku 5.5` → `Claude Haiku 5.5`). Numbers use 2 decimals, no thousands separator —
@@ -179,7 +181,11 @@ price:
 `fill_matrix(cfg, rows, arena)` per (tier, vendor) keeps a candidate only when **all**
 hold:
 
-- `sum <= matrix_cap_rub` (500 ₽, prompt + completion);
+- `sum <= tier_ceiling(tier)` — the effective per-tier cap: `matrix_cap_rub` /
+  `pool_ceiling_rub` (500 ₽ each, the uniform default) overridden by
+  `tier_ceiling_rub` (so 500 fast, 500 medium, 1000 heavy with the shipped config),
+  prompt + completion. A hard filter: an over-cap model is excluded from that tier
+  entirely, with no fallback and no "cheapest over cap" rescue;
 - not `is_excluded_id` (`exclude_id_tokens`);
 - not `is_excluded_family` (`exclude_families`: `gpt-oss, gemma, llama, contributor,
   open, flashx`, matched against product slug + short name, so `open` does not knock out
@@ -190,8 +196,8 @@ hold:
 
 Among candidates it sorts by `(-created, id)`: the **newest model wins**, ties by id.
 It returns alternatives (the rest, newest first) and raises a `⚠ Alt:` flag when the
-best older same-board sibling scores ≥10 Elo above the pick. Price is a **ceiling**,
-never a ranking signal.
+best older same-board sibling scores ≥10 Elo above the pick. Price is a **ceiling** — a
+per-tier eligibility filter, never a budget gate, and never a ranking signal.
 
 Arena data comes from `load_arena()`, which reads `data/arena_scores.csv` and
 `data/arena_aliases.csv`:
@@ -229,9 +235,11 @@ ids warn on stderr and never crash. Cell sources: `heuristic` (Arena-scored fill
   One preset = exactly one model per tier.
 - `build_presets()` resolves each tier against the last snapshot. A preset is complete
   (`total` set) only when every tier is `ok`.
-- Ceiling check: a resolved tier whose sum is above `pool_ceiling_rub` is a violation.
-  If **any** preset violates, `report` writes no overrides file and returns **3**; the
-  preset is still listed in `## Preset pools` as `OVER CEILING`.
+- Ceiling check: a resolved tier whose sum is above its cap (`matrix_cap_rub` /
+  `pool_ceiling_rub` overridden per tier by `tier_ceiling_rub`) is a **violation**. A
+  violation is **informational** and never blocks writing or applying: `report` still
+  writes the overrides file, the preset is still listed in `## Preset pools` as
+  `OVER CEILING`, and `apply` warns but proceeds.
 - `validate_effort()` clamps to the plugin's `low|medium|high` typing: `xhigh`/`max`
   → `high`, empty → no effort, anything else unknown → `medium`.
 
@@ -263,7 +271,8 @@ provider families it does not recognise:
 - `charts.html` opens with an **Elo-vs-price scatter of the matrix picks only**:
   `scatter_points()` emits one point per filled cell (vendor, tier, short model, sum,
   Elo/rating, rank, board, colour), sorted by `(tier_rank, vendor_rank, model)` so it is
-  deterministic. x = sum RUB, linear 0–500 with 50-RUB gridlines; y = Elo. Text-board
+  deterministic. x = sum RUB, linear over the maximum effective ceiling (1000 ₽ with the
+  shipped config) with 100-₽ gridlines; y = Elo. Text-board
   points are filled, webdev points hollow/dashed; the Pareto frontier is computed over
   text-board points only. The tooltip shows vendor, tier, model, sum, Elo, rank, board.
 - `LEGACY_CHARTS = [chart_small.svg, chart_medium.svg, chart_large.svg,
@@ -310,7 +319,9 @@ back to grey `#888888` with one stderr warning (`warning: no vendor_colors entry
 root (`ROOT / cfg["overrides_filename"]`), rewritten every run — a stable path, not
 per-day. It is deterministic:
 
-- Only complete, non-violating presets, sorted by `(total, name)` (cheapest first).
+- Every complete, resolvable preset (over-budget included), sorted by `(total, name)`
+  (cheapest first). A breaching tier carries an extra comment
+  `// over <tier> ceiling (<cap> ₽): actual <sum> ₽`.
 - Each preset is preceded by a `// <total> ₽ per 1M tokens (<a> fast + <b> medium +
   <c> heavy)` comment.
 - Each tier entry is `"model": "<provider>/<requested id>"`, plus
@@ -322,8 +333,10 @@ per-day. It is deterministic:
   (`"<id>": {}` per line) and the effort-trap caveat.
 - The report embeds byte-identical text in a ```jsonc block under `## Overrides file`.
 
-When any preset violates `pool_ceiling_rub`, nothing is written, the report shows a
-**Refused** notice listing each offending tier, and `report` returns **3**.
+The overrides file is **always written** whenever presets exist and resolve. A preset
+that violates its per-tier cap is not withheld: it is listed with a per-tier warning
+comment (`// over heavy ceiling (1000.00 ₽): actual 1180.00 ₽`), stays selectable as
+`activePreset`, and `report` still returns **0** / **1** (no price-change) — never **3**.
 
 ### `apply <preset>`: the live copy
 
@@ -332,7 +345,8 @@ When any preset violates `pool_ceiling_rub`, nothing is written, the report show
 
 - Regenerates the **live** copy at `<opencode-dir>/opencode-model-router.overrides.jsonc`
   (default `opencode-dir` = `~/.config/opencode`) with `activePreset` set to the named
-  preset. All complete, under-ceiling presets remain listed cheapest first; the header
+  preset. All complete, resolvable presets remain listed cheapest first (over-budget
+  ones included, with per-tier comments); the header
   line becomes `// Written by \`apply <name>\` to ~/.config/opencode/…` instead of the
   `report` "Copy over …" line. The skill-root file is never touched.
 - Patches `<opencode-dir>/opencode.jsonc` in place, preserving comments and newlines:
@@ -345,8 +359,9 @@ When any preset violates `pool_ceiling_rub`, nothing is written, the report show
 - Verifies the result by stripping comments/trailing commas and `json.loads`, then
   restoring the `.bak` and returning **4** on mismatch.
 - `--dry-run` prints the unified diff of both files and writes nothing (exit 0).
-- Exit codes: **2** unknown preset / no snapshots, **3** incomplete or over-ceiling
-  preset (offending tiers printed), **4** write or verification failure.
+- Exit codes: **0** ok, **2** unknown preset / no snapshots, **3** unresolved preset
+  (a tier whose model ref does not resolve; offending tiers printed), **4** write or
+  verification failure. An over-ceiling preset exits **0** with warnings.
 
 `apply` and `report` share `build_overrides_text()`; with `active=None` (the `report`
 path) its output is byte-identical to previous releases.
@@ -380,7 +395,10 @@ Edit `config.json`; no code change:
 - `provider_tiers` — per-vendor ordered `{contains, tier}` rules (the primary tier
   source); `tier_keywords` — the fallback name-token scan.
 - `exclude_families`, `exclude_id_tokens` — models that may never fill a cell.
-- `matrix_cap_rub`, `pool_ceiling_rub` — matrix and preset ceilings.
+- `matrix_cap_rub`, `pool_ceiling_rub` — the uniform default tier ceiling (500 ₽ each);
+  `tier_ceiling_rub` — per-tier overrides layered on top (`{"heavy": 1000}` shipped),
+  resolved through one map so the matrix cap and preset ceiling cannot drift apart.
+  Effective caps: fast 500, medium 500, heavy 1000 ₽.
 - `vendor_colors`, `vendor_styles` — chart styling.
 - `monitored_dims` — `["input","output","sum"]`; drives `import`/reprices only, not a
   rendered per-dimension matrix. `dim_sources` maps a dim to its `pricing` key

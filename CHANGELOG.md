@@ -2,6 +2,18 @@
 
 This project uses [Semantic Versioning](https://semver.org/). The current version is also in [VERSION](VERSION).
 
+## 0.3.3 - 2026-12-07
+
+### Changed
+
+- **`routerai-monitor` price ceilings are per tier**: `config.json` gains `tier_ceiling_rub`, so `matrix_cap_rub` and `pool_ceiling_rub` stay a uniform 500 ₽ default while heavy is raised to 1000 ₽. One resolver feeds both the matrix cap and the preset ceiling, so they cannot drift apart. Heavy models between 500 and 1000 ₽ — DeepSeek V4 Pro, Qwen4 Max, Kimi K3.1 Pro, Gemini 4 Hydrogen — now appear in the matrix instead of being invisible
+- **`routerai-monitor` cost is advisory**: `apply` no longer refuses an over-ceiling preset and `report` no longer refuses to write the overrides file, so `report` no longer exits 3. Over-budget presets stay listed cheapest-first, stay selectable as `activePreset`, and carry a per-tier `// over <tier> ceiling (<cap> ₽): actual <sum> ₽` comment
+- **`routerai-monitor` chart axis**: derives from the largest effective ceiling (1000 ₽) with 100-₽ gridlines, instead of a hardcoded 0–500 with 50-₽ gridlines
+
+### Fixed
+
+- **`routerai-monitor` refusals**: only an unresolved preset (unknown name, no snapshots, or a tier whose model ref does not resolve) blocks now. Every price-based refusal is gone, and the caps remain hard filters with no over-cap fallback
+
 ## 0.3.2 - 2026-12-07
 
 ### Added

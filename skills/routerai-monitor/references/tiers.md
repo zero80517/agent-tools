@@ -30,7 +30,10 @@ Meta, Qwen, GLM, Google, MiniMax, xAI`. The `vendor:` keys in `tiers.yml` are th
 2. **Eligibility** — the model must have a row in `data/arena_scores.csv` (the frozen
    LMArena snapshot). Unranked models are never eligible, however cheap; they are
    listed in the report's `## Unranked (excluded)` section.
-3. **Ceiling** — sum (prompt + completion) at or below `matrix_cap_rub` (500 ₽).
+3. **Ceiling** — sum (prompt + completion) at or below the effective cap of the tier.
+   The cap is per tier: `matrix_cap_rub` / `pool_ceiling_rub` are the uniform 500 ₽
+   default, `tier_ceiling_rub: {"heavy": 1000}` overrides heavy, so the effective caps
+   are **fast 500 / medium 500 / heavy 1000 ₽**.
 4. **Exclusions** — `exclude_families` (`gpt-oss`, `gemma`, `llama`, `contributor`,
    `open`, `flashx`) and `exclude_id_tokens` block side-lines from ever filling a cell.
 5. **Pick** — among the survivors the **newest by `created`** wins; ties break by model
@@ -80,9 +83,14 @@ Edit `tiers.yml` — no code change:
   alias.
 - **Remove a cell:** delete the line. The cell then renders as an em dash (`—`) and the
   fill resumes for that cell.
-- An override is kept even when it is above the cap, with a stderr warning (`override
-  wins`). An override that does not resolve becomes source `unresolved` and the cell is
-  cleared.
+- An override is kept even when it is above its tier's ceiling, with a stderr warning
+  (`override wins`). An override that does not resolve becomes source `unresolved` and
+  the cell is cleared.
+
+Preset pools share the same per-tier caps. A preset tier above its ceiling is flagged
+`OVER CEILING` and reported as a warning, but it is **advisory**: it never blocks
+`report` or `apply`, and over-budget presets stay listed and selectable in the
+overrides file. Only an unresolved tier (a ref that does not resolve) is fatal.
 
 ## `~…-latest` aliases
 
@@ -99,8 +107,8 @@ Each Sum-table cell is `model (sum, #rank)`:
   (`Anthropic: Claude Haiku 5.5` → `Claude Haiku 5.5`).
 - `<sum>` is that model's sum price, 2 decimals, `₽` per 1M tokens.
 - `#rank` is its Arena rank on the board it was scored on.
-- An empty cell is an em dash (`—`), never `0`. The reason (cheapest over budget, or no
-  ranked model under the cap) is stated in `## Alternatives`.
+- An empty cell is an em dash (`—`), never `0`. The reason (no ranked model under that
+  tier's ceiling) is stated in `## Alternatives`.
 
 ## Report order
 
@@ -121,7 +129,8 @@ vs the previous snapshot day.
 plus `charts.html`. Each preset chart plots sum price in ₽ per 1M tokens (Y) against
 the snapshot days (X), with one polyline + markers per vendor in that preset's tiers.
 Above the preset charts, `charts.html` carries an **Elo-vs-price scatter of the matrix
-picks only**: x = sum RUB linear 0–500 with 50-RUB gridlines, y = Elo; filled points =
+picks only**: x = sum RUB, linear over the maximum effective ceiling (1000 ₽ with the
+shipped config) with 100-₽ gridlines, y = Elo; filled points =
 text board, hollow/dashed = webdev; the Pareto frontier uses text-board points only;
 the tooltip shows vendor, tier, model, sum, Elo, rank and board. Legacy per-tier charts
 (`chart_small.svg`, `chart_medium.svg`, `chart_large.svg`, `chart_ultra.svg`) are
@@ -131,5 +140,5 @@ deleted on rewrite.
 
 Models that are not Arena-ranked never fill a cell, but every chat model is still
 stored and priced (`selected = 0`); non-selected models do not move the exit code.
-Chat models under the ceiling with no Arena row are listed in `## Unranked (excluded)`
-so you can see why they were skipped.
+Chat models under their tier's ceiling with no Arena row are listed in
+`## Unranked (excluded)` so you can see why they were skipped.

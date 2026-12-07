@@ -61,8 +61,9 @@ python scripts/routerai_monitor.py apply <preset>
   `## Alternatives` → `## Unranked (excluded)` → `## Notes` → `## Charts` →
   `## Changes since previous snapshot` → `## Intraday reprices (same day)` →
   `## Selection audit` → `## Overrides file` → `## Data quality`. There are no
-  per-dimension matrices any more. Exits **1** when a selected model's price changed
-  since the previous snapshot (by design).
+  per-dimension matrices any more. Exits **0** normally, **1** when a selected model's
+  price changed since the previous snapshot (by design), **2** when the DB has no
+  snapshots. Over-budget presets are warned about, never refused.
 - `chart` — write `charts.html` (interactive) plus a static `chart_<preset>.svg` twin
   for every complete preset into `reports/<day>/`. `charts.html` also carries the
   Elo-vs-price scatter of the matrix picks. Legacy per-tier charts are deleted on
@@ -101,7 +102,7 @@ python scripts/routerai_monitor.py apply <preset>
   Kimi, Meta, Qwen, GLM, Google, MiniMax, xAI.
 - **Eligibility.** A model can fill a cell **only** if it has a row in
   `data/arena_scores.csv` (the frozen LMArena snapshot). Unranked models are never
-  eligible, however cheap; the report lists the ones under the ceiling in
+  eligible, however cheap; the report lists the ones under their tier's ceiling in
   `## Unranked (excluded)`.
 - **Tier** comes from `provider_tiers` in `config.json`: per-vendor ordered rules
   `{contains, tier}` matched case-insensitively against the id suffix + short name,
@@ -110,22 +111,27 @@ python scripts/routerai_monitor.py apply <preset>
   `fast` → `flash, lite, mini, nano, small, air, edge, haiku, instant`) is **only a
   fallback** when no `provider_tiers` rule for that vendor matches. A model's tier is
   never derived from its price.
-- **Within a cell**, among eligible models of the declared tier at or below
-  `matrix_cap_rub` (500 ₽, prompt + completion), the pick is the **newest by
-  `created`** (ties break by model id). Price is a **ceiling**, never a ranking
-  signal.
+- **Within a cell**, among eligible models of the declared tier at or below that
+  tier's effective cap (500 ₽ fast / medium, 1000 ₽ heavy, prompt + completion), the
+  pick is the **newest by `created`** (ties break by model id). Price is a **ceiling**,
+  never a ranking signal.
 - **Alternatives.** If an older same-tier sibling on the same board scores ≥10 Elo
   higher, the cell carries a `⚠ Alt:` flag (also repeated in `## Notes`).
 - **Excluded families.** `exclude_families` in `config.json` (`gpt-oss`, `gemma`,
   `llama`, `contributor`, `open`, `flashx`) and `exclude_id_tokens` block side-lines
   from ever filling a cell; excluded models stay in the DB but are never eligible.
-- Both ceilings are 500 ₽ per 1M tokens (sum of prompt + completion), from
-  `config.json` `matrix_cap_rub` and `pool_ceiling_rub`.
-  - Matrix: models above `matrix_cap_rub` are excluded from candidates, so
-    Opus/Sol-class models simply do not appear. A `tiers.yml` override above the cap
-    is kept with a stderr warning — the override wins.
-  - Presets: a tier above `pool_ceiling_rub` is a hard violation; `report` refuses to
-    write the overrides file and exits **3**.
+- Cap is **per tier**, resolved from `matrix_cap_rub` / `pool_ceiling_rub` (both 500 ₽,
+  the uniform default) with `tier_ceiling_rub` (`{"heavy": 1000}` shipped) layered on
+  top: effective caps are **fast 500, medium 500, heavy 1000 ₽** per 1M tokens (sum of
+  prompt + completion). The matrix cap and the preset ceiling resolve through the same
+  override map, so they cannot drift apart.
+  - Matrix: a model above its tier's cap is excluded from that tier's candidates — a
+    hard filter, so Opus/Sol-class models simply do not appear under `fast`/`medium`. A
+    `tiers.yml` override above the cap is kept with a stderr warning — the override
+    wins.
+  - Presets: a tier above its cap is a **violation** and is reported as a warning
+    (`OVER CEILING`), but it is **advisory** — it never blocks `report` or `apply`.
+    Over-budget presets are still written to the overrides file and are selectable.
 - `tiers.yml` is version 3 with `heuristic: fill`. Its `selection:` block holds
   **overrides only** (commented out by default); the heuristic fills every remaining
   cell. Each cell's source is `heuristic`, `override`, `unresolved`, or `empty`.
@@ -151,18 +157,20 @@ python scripts/routerai_monitor.py apply <preset>
 - `pools.yml` holds one preset per block: **exactly one model per tier**, with
   `reasoning_effort: low | medium | high`.
 - Run `python scripts/routerai_monitor.py pools` to list the shipped presets, each
-  with its resolved model, price and effort per tier. `report` refuses to write the
-  overrides file when any tier of a preset is over `pool_ceiling_rub`.
+  with its resolved model, price and effort per tier. A tier over its own cap
+  (`matrix_cap_rub` / `pool_ceiling_rub` / `tier_ceiling_rub`) is flagged
+  `OVER CEILING`, but nothing is refused — cost is advisory.
 
-- `report` turns every complete, under-ceiling preset into an entry in the overrides
-  file, **cheapest total first**.
+- `report` turns every complete, resolvable preset into an entry in the overrides
+  file, **cheapest total first**, over-budget presets included.
 
 ## Charts
 
 - Price charts are **per preset**, not per tier: `charts.html` (interactive) plus a
   static twin `chart_<preset-slug>.svg`.
 - `charts.html` opens with an **Elo-vs-price scatter of the matrix picks only**:
-  x = sum RUB, linear 0–500 with 50-RUB gridlines; y = Elo. Points are filled for the
+  x = sum RUB, linear over the maximum effective ceiling (1000 ₽ with the shipped
+  config) with 100-₽ gridlines; y = Elo. Points are filled for the
   `text` board and hollow/dashed for `webdev`. The Pareto frontier is computed over
   `text`-board points only (webdev is a different scale). The tooltip shows vendor,
   tier, model, sum, Elo, rank and board. Points are sorted by (tier, vendor), so the
@@ -181,10 +189,13 @@ python scripts/routerai_monitor.py apply <preset>
 
 - `report` writes `opencode-model-router.overrides.jsonc` at the **skill root** — one
   stable path, rewritten every run, not a per-day file.
-- It lists every complete, under-ceiling preset sorted cheapest first, each preceded
-  by a comment with its total cost (`154.90 ₽ per 1M tokens (33.38 fast + 33.38 medium
+- It lists every complete, resolvable preset sorted cheapest first, each preceded by a
+  comment with its total cost (`154.90 ₽ per 1M tokens (33.38 fast + 33.38 medium
   + 88.14 heavy)`), a `costRatio` per tier relative to the cheapest tier, and
   `activePreset` set to the cheapest.
+- Over-budget presets are **not** excluded: they stay listed cheapest-first and remain
+  selectable as `activePreset`. Each breaching tier carries a comment of the form
+  `// over heavy ceiling (1000.00 ₽): actual 1180.00 ₽`.
 - A commented provider-registration snippet lists the `~…-latest` model ids you must
   register in `opencode.jsonc`. The report embeds the identical text in a ```jsonc
   block.
@@ -192,15 +203,18 @@ python scripts/routerai_monitor.py apply <preset>
 ## Applying a preset
 
 `python scripts/routerai_monitor.py apply <preset>` makes a preset live. It refuses
-unless the preset exists in `pools.yml`, is complete, and every tier is at or below
-`pool_ceiling_rub` (500 ₽), so it never writes a half-broken configuration.
+only when the preset is **unresolvable** — unknown in `pools.yml`, no snapshots in the
+DB, or a tier whose model ref does not resolve. An over-ceiling preset is applied
+anyway with a per-violation warning; cost is advisory, so it never blocks. Each
+offending tier is printed.
 
 It writes **two** files, both under `--opencode-dir` (default
 `~/.config/opencode`):
 
 1. **The live overrides file** `<opencode-dir>/opencode-model-router.overrides.jsonc`
    — regenerated with `"activePreset"` set to `<preset>`; every other complete,
-   under-ceiling preset stays listed, cheapest first, in the same text format.
+   resolvable preset stays listed, cheapest first, in the same text format (over-budget
+   presets included, with their per-tier comments).
    The **skill-root** `opencode-model-router.overrides.jsonc` is written by `report`
    only and is never touched by `apply`.
 2. **`<opencode-dir>/opencode.jsonc`** — patched in place, comments and formatting
@@ -223,9 +237,10 @@ Behaviour:
 - After editing it re-parses `opencode.jsonc` (comments/trailing commas stripped) and
   asserts the three model values and the three `provider.routerai.models` keys; on
   mismatch it restores the `.bak` and exits **4**.
-- Exit codes: **2** unknown preset or no snapshots in the DB (`run \`snapshot\`
-  first`), **3** incomplete or over-ceiling preset (each offending tier is printed),
-  **4** write/verification failure.
+- Exit codes: **0** ok, **2** unknown preset or no snapshots in the DB (`run \`snapshot\`
+  first`), **3** unresolved preset (a tier whose model ref does not resolve; each
+  offending tier is printed), **4** write/verification failure. An over-ceiling preset
+  exits **0** with warnings.
 
 ### Manual fallback
 
@@ -254,11 +269,13 @@ Other plugin facts to check when you copy the file:
 - `ReasoningConfig.effort` is typed `low|medium|high`; values above that are clamped
   to `high` (the skill maps `xhigh`/`max` to `high`).
 - `readOnly` defaults to `true` for the fast tier.
-- The plugin's shipped `tiers.json` sets `costCeiling.multiple` to **4**. A preset
-  whose tier-to-tier price ratio exceeds 4× can be refused or limited by the plugin's
-  own ceiling logic — the shipped `deepseek-flash-pro` is a mild 1 : 1 : 2.64, but a
-  wider pool (say 1 : 1 : 12) will trip it. Relax the shipped `costCeiling` (raise
-  `multiple`, or set it to `null`) in your plugin config if you use a wide pool.
+- The plugin's shipped `tiers.json` sets `costCeiling.multiple` to **4**. This is the
+  plugin's own escalation budget, a **separate mechanism** from this skill's per-tier
+  price ceilings (cost is advisory here and never blocks). A preset whose tier-to-tier
+  price ratio exceeds 4× can be refused or limited by the plugin's own ceiling logic —
+  the shipped `deepseek-flash-pro` is a mild 1 : 1 : 2.64, but a wider pool (say
+  1 : 1 : 12) will trip it. Relax the shipped `costCeiling` (raise `multiple`, or set it
+  to `null`) in your plugin config if you use a wide pool.
 
 ## Storage layout
 
@@ -295,8 +312,8 @@ dates derived from the data only. Keep it that way when editing.
   tokens, or secret-bearing headers to any output.
 - **The selection is data.** Edit `tiers.yml` for overrides and `pools.yml` for
   presets — no code change. `config.json` `provider_tiers` / `exclude_families` /
-  `matrix_cap_rub` steer the heuristic fill; `data/arena_scores.csv` and
-  `data/arena_aliases.csv` decide eligibility. Models not picked remain stored with
+  `matrix_cap_rub` / `tier_ceiling_rub` steer the heuristic fill; `data/arena_scores.csv`
+  and `data/arena_aliases.csv` decide eligibility. Models not picked remain stored with
   `selected = 0`.
 - **`~…-latest` aliases** resolve to the concrete model whose catalogue `name` and
   `created` match, so `latest` never forks a family and the alias itself is never

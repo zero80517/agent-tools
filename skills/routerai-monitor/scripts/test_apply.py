@@ -24,6 +24,7 @@ def make_cfg():
         "overrides_filename": "opencode-model-router.overrides.jsonc",
         "tier_order": ["fast", "medium", "heavy"],
         "pool_ceiling_rub": 500,
+        "tier_ceiling_rub": {"heavy": 1000},
     }
 
 
@@ -206,6 +207,60 @@ class BuildOverridesTextTests(unittest.TestCase):
         # "Copy over" header line is present, not the `apply` one.
         text = rm.build_overrides_text(self.cfg, self.presets, "2026-12-06", active=None)
         self.assertNotIn("Written by `apply", text)
+
+
+class CeilingTests(unittest.TestCase):
+    def test_ceiling_for_uses_uniform_default(self):
+        cfg = make_cfg()
+        self.assertEqual(rm.ceiling_for(cfg, "fast"), 500)
+        self.assertEqual(rm.ceiling_for(cfg, "medium"), 500)
+
+    def test_ceiling_for_tier_override(self):
+        cfg = make_cfg()
+        self.assertEqual(rm.ceiling_for(cfg, "heavy"), 1000)
+        cfg["matrix_cap_rub"] = 500
+        self.assertEqual(rm.ceiling_for(cfg, "heavy", "matrix_cap_rub"), 1000)
+
+    def test_ceiling_for_missing_tier_falls_back(self):
+        cfg = make_cfg()
+        self.assertEqual(rm.ceiling_for(cfg, "ultra"), 500)
+
+    def test_over_ceiling_preset_is_ok(self):
+        preset = make_preset()
+        preset.tiers["heavy"]["sum"] = 1180.0
+        preset.total = 1200.0
+        preset.violations = [("heavy", "~deepseek/deepseek-v4-pro-latest", 1180.0)]
+        self.assertTrue(preset.ok)
+        self.assertNotIn("heavy", preset.unresolved)
+
+    def test_unresolved_preset_is_not_ok(self):
+        preset = make_preset()
+        preset.total = 30.0
+        preset.unresolved = ["heavy"]
+        self.assertFalse(preset.ok)
+
+    def test_overrides_include_over_budget_preset(self):
+        cfg = make_cfg()
+        preset = make_preset("pricey")
+        preset.tiers["heavy"]["sum"] = 1180.0
+        preset.total = 1200.0
+        preset.violations = [("heavy", "~deepseek/deepseek-v4-pro-latest", 1180.0)]
+        text = rm.build_overrides_text(cfg, [preset], "2026-12-06")
+        self.assertIn("pricey", text)
+        self.assertIn("// over heavy ceiling (1000.00 ₽): actual 1180.00 ₽", text)
+
+    def test_over_budget_preset_can_be_active(self):
+        cfg = make_cfg()
+        preset = make_preset("pricey")
+        preset.tiers["heavy"]["sum"] = 1180.0
+        preset.total = 1200.0
+        preset.violations = [("heavy", "~deepseek/deepseek-v4-pro-latest", 1180.0)]
+        text = rm.build_overrides_text(cfg, [preset], "2026-12-06", active="pricey")
+        data = json.loads(rm.strip_jsonc(text))
+        self.assertEqual(data["activePreset"], "pricey")
+
+    def test_chart_axis_max_uses_largest_ceiling(self):
+        self.assertEqual(rm.chart_axis_max(make_cfg()), 1000.0)
 
 
 class ApplyPresetFilesTests(unittest.TestCase):

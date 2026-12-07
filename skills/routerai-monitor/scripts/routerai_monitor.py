@@ -89,6 +89,19 @@ def display_name(cfg, model_id, label=None):
     return "%s %s" % (flag, text) if flag else text
 
 
+def ceiling_for(cfg, tier, key="pool_ceiling_rub"):
+    """RUB/1M ceiling for one tier: `tier_ceiling_rub` overrides the uniform default."""
+    return float(cfg.get("tier_ceiling_rub", {}).get(tier, cfg[key]))
+
+
+def chart_axis_max(cfg):
+    """Largest effective per-tier ceiling, used as the chart x-axis maximum."""
+    levels = [float(cfg["pool_ceiling_rub"])]
+    levels.extend(float(v) for v in cfg.get("tier_ceiling_rub", {}).values())
+    levels.extend(ceiling_for(cfg, tier) for tier in cfg["tier_order"])
+    return max(levels)
+
+
 # ---------------------------------------------------------------------------
 # YAML subset parser (no PyYAML available)
 #
@@ -486,7 +499,8 @@ def fill_matrix(cfg, rows, arena=None):
     """Newest Arena-ranked model of the right class per (tier, vendor).
 
     Eligible = has an Arena row (text board preferred, else webdev), matches the
-    provider-declared tier, sum at or below `matrix_cap_rub`, and is not in an
+    provider-declared tier, sum at or below that tier's `matrix_cap_rub` ceiling,
+    and is not in an
     excluded id / family. Among them the highest `created` wins; ties break by
     id. Returns (cell, source, info): info carries the board, Elo, rank, the
     same-tier alternatives (newest first) and a flag note when an older sibling
@@ -494,11 +508,11 @@ def fill_matrix(cfg, rows, arena=None):
     """
     if arena is None:
         arena = load_arena()
-    cap = float(cfg["matrix_cap_rub"])
     cell = {}
     source = {}
     info = {}
     for tier in cfg["tier_order"]:
+        cap = ceiling_for(cfg, tier, "matrix_cap_rub")
         for vendor in cfg["display_vendor_order"]:
             candidates = []
             for row in rows:
@@ -547,11 +561,15 @@ def fill_matrix(cfg, rows, arena=None):
 
 
 
-def apply_overrides(cfg, cell, source, selection, resolver, cap):
+def apply_overrides(cfg, cell, source, selection, resolver, cap=None):
     """Apply tiers.yml overrides on top of the heuristic fill.
 
     Returns (cell, source, unresolved, over_cap) where over_cap lists
-    (tier, vendor, model_id, sum) for override picks above the cap (warn only).
+    (tier, vendor, model_id, sum) for override picks above the tier's cap (warn only).
+
+    `cap` is accepted for backward compatibility only: the effective cap is resolved
+    per tier with `ceiling_for(cfg, tier, "matrix_cap_rub")` so overrides can never
+    drift from the heuristic matrix cap.
     """
     unresolved = []
     over_cap = []
@@ -560,6 +578,7 @@ def apply_overrides(cfg, cell, source, selection, resolver, cap):
             sys.stderr.write("warning: tiers.yml: unknown tier %r (expected %s)\n"
                              % (tier, ", ".join(cfg["tier_order"])))
             continue
+        tier_cap = ceiling_for(cfg, tier, "matrix_cap_rub")
         for vendor, ref in vendors.items():
             mid, reason = resolver(ref)
             key = (tier, vendor)
@@ -571,7 +590,7 @@ def apply_overrides(cfg, cell, source, selection, resolver, cap):
             cell[key] = mid
             source[key] = "override"
             sumv = resolver.price(mid)
-            if sumv is not None and sumv > cap:
+            if sumv is not None and sumv > tier_cap:
                 over_cap.append((tier, vendor, mid, sumv))
     return cell, source, unresolved, over_cap
 
@@ -598,16 +617,17 @@ class Preset(object):
         self.name = name
         self.tiers = {}      # tier -> {requested, resolved_id, status, sum, effort, reason}
         self.total = None    # sum of the resolved tiers, None unless all resolved
-        self.violations = []  # (tier, model_id, sum) above the pool ceiling
+        self.violations = []  # (tier, model_id, sum) above the tier ceiling (informational)
+        self.unresolved = []  # tiers whose ref did not resolve / price is unknown
 
     @property
     def ok(self):
-        return self.total is not None and not self.violations
+        # Cost never blocks a preset: only unresolved tiers do.
+        return self.total is not None and not self.unresolved
 
 
 def build_presets(cfg, pools, resolver):
-    """Resolve every pool tier against the snapshot and check the cost ceiling."""
-    ceiling = float(cfg["pool_ceiling_rub"])
+    """Resolve every pool tier against the snapshot and note the per-tier cost ceiling."""
     out = []
     for name in sorted(pools):
         preset = Preset(name)
@@ -618,6 +638,7 @@ def build_presets(cfg, pools, resolver):
                     "requested": None, "resolved_id": None, "status": "empty",
                     "sum": None, "effort": "", "reason": "no model configured",
                 }
+                preset.unresolved.append(tier)
                 continue
             ref = entry["model"]
             effort = entry.get("reasoning_effort") or ""
@@ -630,8 +651,10 @@ def build_presets(cfg, pools, resolver):
                 "requested": ref, "resolved_id": mid, "status": status,
                 "sum": sumv, "effort": effort, "reason": reason,
             }
-            if status == "ok" and sumv > ceiling:
+            if status == "ok" and sumv > ceiling_for(cfg, tier):
                 preset.violations.append((tier, mid, sumv))
+            if status != "ok":
+                preset.unresolved.append(tier)
         if all(preset.tiers[t]["status"] == "ok" for t in cfg["tier_order"]):
             preset.total = sum(preset.tiers[t]["sum"] for t in cfg["tier_order"])
         for tier in cfg["tier_order"]:
@@ -766,8 +789,7 @@ def cmd_snapshot(args):
     now = datetime.datetime.now(tz=UTC)
     day = now.date().isoformat()
     ts = now.strftime("%Y-%m-%dT%H%M%SZ")
-    cap = float(cfg["matrix_cap_rub"])
-
+    cap_by_tier = {tier: ceiling_for(cfg, tier, "matrix_cap_rub") for tier in cfg["tier_order"]}
     payload, data = fetch_json(cfg["source_url"], cfg["user_agent"])
     models = data.get("data", [])
 
@@ -804,7 +826,7 @@ def cmd_snapshot(args):
     arena = load_arena()
     cell, source, _cellinfo = fill_matrix(cfg, rows, arena)
     cell, source, unresolved, matrix_over_cap = apply_overrides(
-        cfg, cell, source, selection, resolver, cap)
+        cfg, cell, source, selection, resolver)
 
     presets = build_presets(cfg, pools, resolver)
     selected_ids = set(cell.values())
@@ -907,10 +929,12 @@ def cmd_snapshot(args):
     con.commit()
     con.close()
 
-    n_under_cap = sum(1 for r in rows if r["sum"] is not None and r["sum"] <= cap)
+    n_under_cap = sum(1 for r in rows if r["sum"] is not None and r["sum"] <= cap_by_tier.get(
+        classify_model(cfg, r["id"], r["name"]), 0.0))
     tiers_present = sorted({t for t, _v in cell})
-    print("snapshot %s: %d chat models stored, %d entries fetched, %d at or below %.2f %s"
-          % (day, len(rows), len(models), n_under_cap, cap, RUB))
+    print("snapshot %s: %d chat models stored, %d entries fetched, %d within their tier cap %s"
+          % (day, len(rows), len(models), n_under_cap,
+             ", ".join("%s<=%.2f" % (t, cap_by_tier[t]) for t in cfg["tier_order"])))
     print("  matrix: %d cells filled (%d heuristically), tiers %s"
           % (len(cell), sum(1 for v in source.values() if v == "heuristic"),
              ", ".join(t for t in cfg["tier_order"] if t in tiers_present) or "none"))
@@ -922,23 +946,26 @@ def cmd_snapshot(args):
     for tier, vendor, mid, sumv in matrix_over_cap:
         sys.stderr.write("warning: tiers.yml override %s/%s: %s at %.2f %s is above the "
                          "%.2f %s matrix cap (kept, override wins)\n"
-                         % (tier, vendor, mid, sumv, RUB, cap, RUB))
+                         % (tier, vendor, mid, sumv, RUB,
+                            ceiling_for(cfg, tier, "matrix_cap_rub"), RUB))
     for preset in presets:
         for tier, mid, sumv in preset.violations:
             sys.stderr.write(
-                "warning: preset %s tier %s: %s at %.2f %s is above the %.2f %s ceiling; "
-                "`report` will refuse to write the overrides file\n"
-                % (preset.name, tier, mid, sumv, RUB, float(cfg["pool_ceiling_rub"]), RUB))
+                "warning: preset %s tier %s: %s at %.2f %s is above the %.2f %s ceiling "
+                "(listed as over budget; it still applies)\n"
+                % (preset.name, tier, mid, sumv, RUB, ceiling_for(cfg, tier), RUB))
 
-    print_shortlist(cfg, rows, cap)
+    print_shortlist(cfg, rows)
     return 0
 
 
-def print_shortlist(cfg, rows, cap):
-    """Candidate shortlist for curation: <= cap, grouped by vendor, price descending."""
+def print_shortlist(cfg, rows):
+    """Candidate shortlist for curation: <= the tier cap, grouped by vendor, price descending."""
     by_vendor = {}
     for row in rows:
-        if row["sum"] is None or row["sum"] > cap:
+        tier = classify_model(cfg, row["id"], row["name"])
+        tier_cap = ceiling_for(cfg, tier, "matrix_cap_rub")
+        if row["sum"] is None or row["sum"] > tier_cap:
             continue
         if is_excluded_id(cfg, row["id"]):
             continue
@@ -947,7 +974,10 @@ def print_shortlist(cfg, rows, cap):
         by_vendor.setdefault(row["vendor"], []).append(row)
     if not by_vendor:
         return
-    print("  candidates at or below %.2f %s (price desc, tier in brackets):" % (cap, RUB))
+    caps_txt = ", ".join("%s %.2f" % (t, ceiling_for(cfg, t, "matrix_cap_rub"))
+                         for t in cfg["tier_order"])
+    print("  candidates at or below their tier cap (%s %s; price desc, tier in brackets):"
+          % (caps_txt, RUB))
     for vendor in cfg["display_vendor_order"]:
         cands = sorted(by_vendor.get(vendor, []), key=lambda r: (-r["sum"], r["id"]))
         if not cands:
@@ -1129,13 +1159,13 @@ def build_overrides_text(cfg, presets, day, active=None):
     what `report` has always written.
     """
     provider = cfg["preset_provider"]
-    ordered = [p for p in presets if p.total is not None and not p.violations]
+    ordered = [p for p in presets if p.total is not None]
     ordered.sort(key=lambda p: (p.total, p.name))
 
     active_name = ordered[0].name if ordered else ""
     if active is not None:
         if active not in {p.name for p in ordered}:
-            raise ValueError("preset %r is not complete or is over the ceiling" % active)
+            raise ValueError("preset %r is not complete (a tier did not resolve)" % active)
         active_name = active
 
     lines = []
@@ -1203,7 +1233,13 @@ def build_overrides_text(cfg, presets, day, active=None):
                 pieces.append('"costRatio": %s' % json.dumps(tier_ratio))
             tiers_written += 1
             comma = "" if tier == cfg["tier_order"][-1] else ","
-            lines.append('      %s: { %s }%s' % (json.dumps(tier), ", ".join(pieces), comma))
+            note = ""
+            for vtier, _vmid, vsum in preset.violations:
+                if vtier == tier:
+                    note = " // over %s ceiling (%s %s): actual %s %s" % (
+                        tier, fmt_money(ceiling_for(cfg, tier)), RUB, fmt_money(vsum), RUB)
+            lines.append('      %s: { %s }%s%s' % (json.dumps(tier), ", ".join(pieces),
+                                                   comma, note))
         lines.append("    }%s" % ("," if pi < len(ordered) - 1 else ""))
     lines.append("  },")
     lines.append('  "activePreset": %s' % json.dumps(active_name))
@@ -1245,8 +1281,11 @@ def cmd_report(args):
     dims = list(cfg["monitored_dims"])
     tier_order = list(cfg["tier_order"])
     vendors = list(cfg["display_vendor_order"])
-    cap = float(cfg["matrix_cap_rub"])
-    ceiling = float(cfg["pool_ceiling_rub"])
+    # Per-tier ceilings: `matrix_cap_rub` / `pool_ceiling_rub` are the uniform
+    # defaults, `tier_ceiling_rub` overrides them tier by tier.
+    caps_txt = ", ".join("%s %.2f" % (t, ceiling_for(cfg, t, "matrix_cap_rub"))
+                         for t in tier_order)
+    ceilings_txt = ", ".join("%s %.2f" % (t, ceiling_for(cfg, t)) for t in tier_order)
 
     days, series, meta = load_series(con)
     latest_sums = {}
@@ -1276,7 +1315,7 @@ def cmd_report(args):
     arena = load_arena()
     cell, source, cellinfo = fill_matrix(cfg, rows, arena)
     cell, source, unresolved, matrix_over_cap = apply_overrides(
-        cfg, cell, source, selection, resolver, cap)
+        cfg, cell, source, selection, resolver)
     presets = build_presets(cfg, pools, resolver)
 
     selected_ids = set(cell.values())
@@ -1292,9 +1331,9 @@ def cmd_report(args):
     out.append("- Day (latest snapshot): **%s**" % day)
     out.append("- Source: %s" % cfg["source_url"])
     out.append("- Rates: RUB per 1M tokens (currency per RouterAI docs, no FX conversion)")
-    out.append("- Cost ceiling (preset pools): %.2f %s per 1M tokens, sum of prompt + completion"
-               % (ceiling, RUB))
-    out.append("- Matrix ceiling: %.2f %s per 1M tokens" % (cap, RUB))
+    out.append("- Cost ceiling (preset pools, per tier): %s %s per 1M tokens, sum of prompt + "
+               "completion" % (ceilings_txt, RUB))
+    out.append("- Matrix ceiling (per tier): %s %s per 1M tokens" % (caps_txt, RUB))
     out.append("- Source of truth:")
     for line in cfg["currency_note"]["header_lines"]:
         out.append("  - %s" % line)
@@ -1315,9 +1354,10 @@ def cmd_report(args):
     out.append("## Cell format")
     out.append("")
     out.append("A cell is filled by the **newest Arena-ranked model of the right class at "
-               "or below %.2f %s** (prompt + completion). Class is declared per provider in "
-               "`config.json` (`provider_tiers`); a model is eligible only when it has an "
-               "Arena row, and legacy/excluded families never fill a cell." % (cap, RUB))
+               "or below that tier's matrix cap (%s %s)** (prompt + completion). Class is "
+               "declared per provider in `config.json` (`provider_tiers`); a model is eligible "
+               "only when it has an Arena row, and legacy/excluded families never fill a cell."
+               % (caps_txt, RUB))
     out.append("")
     out.append("- `<model>` is the catalogue name with the vendor prefix stripped "
                "(e.g. `Claude Haiku 5.5`).")
@@ -1325,7 +1365,7 @@ def cmd_report(args):
     out.append("- `Elo`/`#rank` come from the Arena board; `text` is the default board and "
                "`webdev` is a different scale, used only when the model has no text row.")
     out.append("- An empty cell renders as `\u2014`: no Arena-ranked model of that class for "
-               "that vendor fits under %.2f %s." % (cap, RUB))
+               "that vendor fits under that tier's cap (%s %s)." % (caps_txt, RUB))
     out.append("")
 
     # Preset pools FIRST: this is the "what I actually run" view.
@@ -1341,16 +1381,16 @@ def cmd_report(args):
                 status = " (%s)" % ", ".join("%s %s" % (t, preset.tiers[t]["status"])
                                              for t in missing)
             elif preset.violations:
-                total = "OVER CEILING"
+                total = "%s (OVER CEILING)" % total
             table_rows.append([preset.name, preset_models_cell(cfg, preset, meta),
                                total + status])
         out.append(md_table(["Preset", "Models (fast \u2192 medium \u2192 heavy)",
                              "Price"], table_rows))
         out.append("")
-        out.append("> Price is the sum of the three tiers' sum prices. Every tier must stay at "
-                   "or below %.2f %s; a preset that breaks the ceiling is refused by "
-                   "`report` (the overrides file is not written) but still listed here."
-                   % (ceiling, RUB))
+        out.append("> Price is the sum of the three tiers' sum prices. Each tier has its own "
+                   "ceiling (%s %s); a tier over its ceiling is flagged OVER CEILING but "
+                   "never blocks `report` \u2014 the overrides file is still written."
+                   % (ceilings_txt, RUB))
     else:
         out.append("No presets configured. Add one to `pools.yml`.")
     out.append("")
@@ -1385,7 +1425,8 @@ def cmd_report(args):
     out.append("")
     over_budget = {}
     for row in rows:
-        if row["sum"] is None or row["sum"] <= cap:
+        row_tier = classify_model(cfg, row["id"], row["name"])
+        if row["sum"] is None or row["sum"] <= ceiling_for(cfg, row_tier, "matrix_cap_rub"):
             continue
         if is_excluded_id(cfg, row["id"]):
             continue
@@ -1407,7 +1448,8 @@ def cmd_report(args):
                     reason = "cheapest over budget: %s %.2f %s" % (
                         short_name(cheapest[0]["name"]), cheapest[0]["sum"], RUB)
                 else:
-                    reason = "no ranked model under %.0f" % cap
+                    reason = "no ranked model under %.0f" % ceiling_for(
+                        cfg, tier, "matrix_cap_rub")
                 out.append("- **%s** \u2014 Empty \u2014 %s" % (tier, reason))
                 out.append("")
                 continue
@@ -1433,20 +1475,22 @@ def cmd_report(args):
     out.append("## Unranked (excluded)")
     out.append("")
     unranked = [row for row in rows
-                if row["sum"] is not None and row["sum"] <= cap
+                if row["sum"] is not None
+                and row["sum"] <= ceiling_for(cfg, classify_model(cfg, row["id"], row["name"]),
+                                              "matrix_cap_rub")
                 and arena_of(arena, row["id"]) is None
                 and row["vendor"] in vendors]
     unranked.sort(key=lambda r: (r["vendor"], r["id"]))
     if unranked:
-        out.append("Models under %.2f %s with no Arena row \u2014 never eligible for a cell:"
-                   % (cap, RUB))
+        out.append("Models within their tier's cap (%s %s) with no Arena row \u2014 never "
+                   "eligible for a cell:" % (caps_txt, RUB))
         out.append("")
         for row in unranked:
             out.append("- %s \u2014 %.2f %s \u2014 %s \u2014 tier %s"
                        % (display_name(cfg, row["id"]), row["sum"], RUB, short_name(row["name"]),
                           classify_model(cfg, row["id"], row["name"])))
     else:
-        out.append("None \u2014 every model under %.2f %s has an Arena row." % (cap, RUB))
+        out.append("None \u2014 every model within its tier's cap has an Arena row.")
     out.append("")
 
     # Notes: picks that are not the highest-scoring sibling, and webdev usage.
@@ -1586,31 +1630,30 @@ def cmd_report(args):
     violations = [p for p in presets if p.violations]
     overrides_path = ROOT / cfg["overrides_filename"]
     overrides_text = build_overrides_text(cfg, presets, day)
+    ordered = [p for p in presets if p.total is not None]
+    ordered.sort(key=lambda p: (p.total, p.name))
     out.append("- Path: `%s` (skill root; rewrite of the same file every run)"
                % cfg["overrides_filename"])
-    if presets and not violations:
-        ordered = [p for p in presets if p.total is not None and not p.violations]
-        ordered.sort(key=lambda p: (p.total, p.name))
-        if ordered:
-            out.append("- Presets written: %d, cheapest first; `activePreset` = `%s` "
-                       "(%.2f %s)." % (len(ordered), ordered[0].name, ordered[0].total, RUB))
-        else:
-            out.append("- No preset could be written (all incomplete or over the ceiling).")
+    if ordered:
+        out.append("- Presets written: %d, cheapest first; `activePreset` = `%s` "
+                   "(%.2f %s)." % (len(ordered), ordered[0].name, ordered[0].total, RUB))
         out.append("- The provider-registration snippet and the `effort` caveat are comments "
                    "at the top of the file.")
+        if violations:
+            out.append("")
+            out.append("> **Warning: over-budget preset(s) \u2014 written anyway.** A tier above "
+                       "its ceiling is listed and selectable as `activePreset`; it never blocks "
+                       "the file. Raise the tier's ceiling in `config.json` to silence this.")
+            out.append("")
+            for preset in violations:
+                for tier, mid, sumv in preset.violations:
+                    out.append("- `%s` tier %s: `%s` at %.2f %s (ceiling %.2f %s)"
+                               % (preset.name, tier, display_name(cfg, mid), sumv, RUB,
+                                  ceiling_for(cfg, tier), RUB))
         out.append("")
         out.append("```jsonc")
         out.append(overrides_text.rstrip("\n"))
         out.append("```")
-    elif violations:
-        out.append("")
-        out.append("**Refused: a preset breaks the %.2f %s ceiling, so the overrides file was "
-                   "not written.**" % (ceiling, RUB))
-        out.append("")
-        for preset in violations:
-            for tier, mid, sumv in preset.violations:
-                out.append("- `%s` tier %s: `%s` at %.2f %s"
-                           % (preset.name, tier, display_name(cfg, mid), sumv, RUB))
     else:
         out.append("- Nothing to write: no complete preset.")
     out.append("")
@@ -1632,7 +1675,8 @@ def cmd_report(args):
                 gaps.setdefault(vendor, []).append(tier)
     if gaps:
         out.append("")
-        out.append("Gaps \u2014 no model of that class under %.2f %s:" % (cap, RUB))
+        out.append("Gaps \u2014 no model of that class under that tier's cap (%s %s):"
+                   % (caps_txt, RUB))
         out.append("")
         for vendor in vendors:
             if vendor in gaps:
@@ -1652,16 +1696,15 @@ def cmd_report(args):
     outdir.mkdir(parents=True, exist_ok=True)
     write_text_lf(outdir / "report.md", text)
 
-    if presets and not violations:
+    if ordered:
         write_text_lf(overrides_path, overrides_text)
 
     sys.stdout.write(text)
     print("changes: %s" % ("none" if n_changes == 0 else str(n_changes)))
     con.close()
     if violations:
-        sys.stderr.write("error: overrides file not written: a preset exceeds %.2f %s\n"
-                         % (ceiling, RUB))
-        return 3
+        sys.stderr.write("warning: overrides file written; %d preset(s) over their tier ceiling\n"
+                         % len(violations))
     return 1 if n_changes > 0 else 0
 
 
@@ -1912,7 +1955,7 @@ def scatter_points(cfg, cell, cellinfo, latest_sums, meta):
 
 def chart_payload(cfg, day, days, presets, series, meta, scatter=None):
     data = {"day": day, "presets": [], "scatter": scatter or [],
-            "scatter_vendors": []}
+            "scatter_vendors": [], "axis_max": chart_axis_max(cfg)}
     seen = []
     for point in data["scatter"]:
         if point["vendor"] not in seen:
@@ -2129,15 +2172,17 @@ __SECTIONS__
     pts.forEach(function(p){ if (p.rating < rmin) { rmin = p.rating; } if (p.rating > rmax) { rmax = p.rating; } });
     rmin = Math.floor(rmin / 10) * 10 - 10;
     rmax = Math.ceil(rmax / 10) * 10 + 10;
-    function X(v){ return L + pw * (Math.max(0, Math.min(500, v)) / 500); }
+    var xmax = (DATA.axis_max > 0) ? DATA.axis_max : 500;
+    var xstep = xmax / 10;
+    function X(v){ return L + pw * (Math.max(0, Math.min(xmax, v)) / xmax); }
     function Y(v){ return T + ph * (1 - (v - rmin) / (rmax - rmin)); }
 
     var i, gx, gy;
     for (i = 0; i <= 10; i++) {
-      gx = X(i * 50);
+      gx = X(i * xstep);
       svg.appendChild(svgEl('line', {x1: gx, y1: T, x2: gx, y2: T + ph, stroke: '#eeeeee'}));
       var xl = svgEl('text', {x: gx, y: T + ph + 16, 'font-size': 10, fill: '#555', 'text-anchor': 'middle'});
-      xl.textContent = String(i * 50);
+      xl.textContent = String(Math.round(i * xstep));
       svg.appendChild(xl);
     }
     for (i = rmin; i <= rmax; i += 10) {
@@ -2269,7 +2314,7 @@ def cmd_chart(args):
     arena = load_arena()
     cell, _source, cellinfo = fill_matrix(cfg, rows, arena)
     cell, _source, _unresolved, _over = apply_overrides(
-        cfg, cell, _source, selection, resolver, float(cfg["matrix_cap_rub"]))
+        cfg, cell, _source, selection, resolver)
     scatter = scatter_points(cfg, cell, cellinfo, latest_sums, meta)
 
     outdir = REPORTS_DIR / day
@@ -2292,7 +2337,7 @@ def cmd_chart(args):
     sections.append('<section id="scatter">')
     sections.append('<h2>Elo vs price &mdash; matrix picks</h2>')
     sections.append('<div class="host" id="host-scatter"><div class="tip" id="tip-scatter"></div></div>')
-    sections.append('<p class="sub">Ceiling 500 RUB (prompt+completion). Hollow points = webdev board (different scale, excluded from frontier).</p>')
+    sections.append('<p class="sub">Ceiling %s RUB (prompt+completion). Hollow points = webdev board (different scale, excluded from frontier).</p>' % fmt_money(chart_axis_max(cfg)))
     sections.append('</section>')
     for idx, preset in enumerate(sorted(presets, key=lambda p: p.name)):
         sections.append('<section id="%s">' % chart_slug(preset.name))
@@ -2891,9 +2936,8 @@ def cmd_apply(args):
         return 2
     if preset.violations:
         for tier, mid, sumv in preset.violations:
-            print("OVER CEILING: %s %s at %.2f" % (tier, display_name(cfg, mid), sumv))
-        ctx["con"].close()
-        return 3
+            print("OVER CEILING: %s %s at %.2f (ceiling %.2f); applying anyway"
+                  % (tier, display_name(cfg, mid), sumv, ceiling_for(cfg, tier)))
     if not preset.ok:
         print("%s is incomplete:" % preset.name)
         for tier in cfg["tier_order"]:
@@ -2982,7 +3026,7 @@ def cmd_tiers(args):
             for mid in sorted(ctx["latest_sums"])]
     cell, source, _info = fill_matrix(cfg, rows, load_arena())
     cell, source, unresolved, over_cap = apply_overrides(
-        cfg, cell, source, selection, ctx["resolver"], float(cfg["matrix_cap_rub"]))
+        cfg, cell, source, selection, ctx["resolver"])
 
     print("# Matrix: %s x %s (heuristic %s)"
           % ("/".join(cfg["tier_order"]), "/".join(cfg["display_vendor_order"]),
@@ -3021,8 +3065,8 @@ def cmd_pools(args):
         print("no presets configured in pools.yml")
         ctx["con"].close()
         return 0
-    ceiling = float(cfg["pool_ceiling_rub"])
-    print("# Preset pools (ceiling %.2f %s per 1M tokens)" % (ceiling, RUB))
+    ceilings_txt = ", ".join("%s %.2f" % (t, ceiling_for(cfg, t)) for t in cfg["tier_order"])
+    print("# Preset pools (ceiling per tier: %s %s per 1M tokens)" % (ceilings_txt, RUB))
     print("")
     for preset in sorted(presets, key=lambda p: (p.total is None, p.total or 0.0, p.name)):
         total = "incomplete" if preset.total is None else "%.2f" % preset.total
@@ -3036,7 +3080,8 @@ def cmd_pools(args):
             else:
                 print("  %-7s %s: %s" % (tier, info["status"], info.get("reason") or info["requested"]))
         for tier, mid, sumv in preset.violations:
-            print("  OVER CEILING: %s %s at %.2f" % (tier, display_name(cfg, mid), sumv))
+            print("  OVER CEILING: %s %s at %.2f (ceiling %.2f)"
+                  % (tier, display_name(cfg, mid), sumv, ceiling_for(cfg, tier)))
         print("")
     ctx["con"].close()
     return 0

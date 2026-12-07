@@ -15,6 +15,7 @@
   "user_agent": "routerai-monitor/2.0 (+local skill)",
   "matrix_cap_rub": 500,
   "pool_ceiling_rub": 500,
+  "tier_ceiling_rub": { "heavy": 1000 },
   "preset_provider": "routerai",
   "overrides_filename": "opencode-model-router.overrides.jsonc",
   "display_flags": {"deepseek/deepseek-v3.2": "\ud83d\udca9"},
