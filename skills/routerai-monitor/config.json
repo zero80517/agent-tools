@@ -16,6 +16,10 @@
   "matrix_cap_rub": 500,
   "pool_ceiling_rub": 500,
   "tier_ceiling_rub": { "heavy": 1000 },
+  "arena_ranking_board": "agentic",
+  "arena_ranking_source": "https://arena.ai/leaderboard/agent",
+  "alt_margin": 10,
+  "stale_after_days": 28,
   "preset_provider": "routerai",
   "overrides_filename": "opencode-model-router.overrides.jsonc",
   "display_flags": {"deepseek/deepseek-v3.2": "\ud83d\udca9"},
@@ -77,8 +81,8 @@
     ],
     "z-ai": [
       {"contains": "flash", "tier": "fast"},
-      {"contains": "prime", "tier": "heavy"},
-      {"contains": "", "tier": "medium"}
+      {"contains": "5.4", "tier": "heavy"},
+      {"contains": "", "tier": "heavy"}
     ],
     "minimax": [
       {"contains": "flash", "tier": "fast"},

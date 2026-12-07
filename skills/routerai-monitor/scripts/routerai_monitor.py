@@ -48,6 +48,7 @@ DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 DB_PATH = DATA_DIR / "prices.db"
 ARENA_CSV = DATA_DIR / "arena_scores.csv"
+ARENA_AGENTIC = DATA_DIR / "arena_agentic.csv"
 ARENA_ALIASES = DATA_DIR / "arena_aliases.csv"
 REPORTS_DIR = ROOT / "reports"
 
@@ -455,13 +456,71 @@ def load_arena_aliases(path=ARENA_ALIASES):
     return out
 
 
-def load_arena(path=ARENA_CSV, alias_path=ARENA_ALIASES):
-    """{catalogue_id: {"text": row|None, "webdev": row|None}}.
+def staleness_days(snapshot, day):
+    """Whole days between the Arena snapshot and the report day, or None."""
+    if not snapshot:
+        return None
+    try:
+        snap = datetime.datetime.strptime(snapshot.strip(), "%Y-%m-%d").date()
+        now = datetime.datetime.strptime(str(day).strip(), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+    return (now - snap).days
 
-    An arena_aliases.csv entry for `arena_name` always wins, then the row's own
-    `catalogue_id` column, else the row is unmatched. Rows that stay unresolved are
-    dropped: they can never make a model eligible. Within one board the best
-    (lowest) rank wins.
+
+def load_agentic(path=ARENA_AGENTIC, alias_path=ARENA_ALIASES):
+    """{(catalogue_id, effort): contender} from the frozen Agent Arena snapshot.
+
+    The Agent Arena Index is the only ranking source: a model with no row here is
+    never eligible for a cell. arena.ai ranks `GPT-6 Luna (Max)` and
+    `GPT-6 Luna (Low)` as separate contenders even though RouterAI sells one
+    catalogue id, so a model is identified by the `(catalogue_id, effort)` pair
+    and two efforts of one id genuinely compete against each other.
+
+    An arena_aliases.csv entry for `arena_name` always wins over the row's own
+    `catalogue_id`, so a wrong or missing id can be corrected without re-scraping.
+    Rows that resolve to no catalogue id are rank-only: kept for display, never
+    eligible. Returns (contenders, snapshot_date, rank_only).
+    """
+    aliases = load_arena_aliases(alias_path)
+    contenders = {}
+    rank_only = []
+    snapshot = ""
+    for row in _read_csv_rows(path):
+        arena_name = (row.get("arena_name") or "").strip()
+        mid = aliases.get(arena_name, "")
+        if not mid:
+            mid = (row.get("catalogue_id") or "").strip()
+        try:
+            rank = int(str(row.get("rank") or "").strip())
+        except (TypeError, ValueError):
+            continue
+        try:
+            index = float(str(row.get("index") or "").strip())
+        except (TypeError, ValueError):
+            continue
+        snapshot = snapshot or (row.get("snapshot_date") or "").strip()
+        effort = (row.get("effort") or "").strip()
+        if not mid:
+            rank_only.append({"arena_name": arena_name, "rank": rank, "index": index,
+                              "effort": effort})
+            continue
+        key = (mid, effort)
+        prev = contenders.get(key)
+        if prev is None or rank < prev["rank"]:
+            contenders[key] = {
+                "board": "agentic", "rank": rank, "rating": index,
+                "index": index, "effort": effort, "arena_name": arena_name,
+                "id": mid,
+            }
+    return contenders, snapshot, rank_only
+
+
+def load_arena(path=ARENA_CSV, alias_path=ARENA_ALIASES):
+    """Legacy LMArena snapshot, kept for history only.
+
+    Never consulted for eligibility or picks — `load_agentic` is the sole ranking
+    source. Retained so past rank movements remain explainable.
     """
     aliases = load_arena_aliases(alias_path)
     index = {}
@@ -487,27 +546,52 @@ def load_arena(path=ARENA_CSV, alias_path=ARENA_ALIASES):
     return index
 
 
+def contenders_of(contenders, mid):
+    """Every ranked contender backed by this catalogue id, best rank first."""
+    found = [c for (cid, _effort), c in (contenders or {}).items() if cid == mid]
+    found.sort(key=lambda c: (c["rank"], c["effort"]))
+    return found
+
+
 def arena_of(arena, mid):
-    """Text-board row preferred; webdev only when the model has no text row."""
-    entry = (arena or {}).get(mid)
-    if not entry:
-        return None
-    return entry.get("text") or entry.get("webdev")
+    """Best-ranked contender for a catalogue id, or None when unranked.
+
+    `arena` is accepted either as the Agent Arena contender map or as a plain
+    list of contenders, so callers can pass the whole snapshot or one filtered
+    subset.
+    """
+    if isinstance(arena, dict):
+        if arena and all(isinstance(k, tuple) for k in arena):
+            found = contenders_of(arena, mid)
+        else:
+            found = [c for c in arena.values() if isinstance(c, dict) and c.get("id") == mid]
+            found.sort(key=lambda c: (c["rank"], c.get("effort") or ""))
+        return found[0] if found else None
+    if isinstance(arena, list):
+        found = [c for c in arena if isinstance(c, dict) and c.get("id") == mid]
+        found.sort(key=lambda c: (c["rank"], c.get("effort") or ""))
+        return found[0] if found else None
+    return None
 
 
 def fill_matrix(cfg, rows, arena=None):
-    """Newest Arena-ranked model of the right class per (tier, vendor).
+    """Best Agent Arena Index rank per (tier, vendor).
 
-    Eligible = has an Arena row (text board preferred, else webdev), matches the
-    provider-declared tier, sum at or below that tier's `matrix_cap_rub` ceiling,
-    and is not in an
-    excluded id / family. Among them the highest `created` wins; ties break by
-    id. Returns (cell, source, info): info carries the board, Elo, rank, the
-    same-tier alternatives (newest first) and a flag note when an older sibling
-    scores +10 Elo or more.
+    Eligible = has an Agent Arena contender row, matches the provider-declared
+    tier, sum at or below that tier's `matrix_cap_rub` ceiling, and is not in an
+    excluded id / family. Among them the **best agentic rank wins**; `created`
+    only breaks ties. Nothing else ranks: an empty cell means no agentic-ranked
+    model of that class for that vendor fits under the cap, which is the correct
+    output, not a gap to paper over.
+
+    A contender is a `(catalogue_id, effort)` pair, so two efforts of one model
+    compete as two models. Returns (cell, source, info): info carries the winning
+    contender's rank/index/effort, the same-tier alternatives (best rank first)
+    and a flag when an alternative beats the pick by `alt_margin` index points.
     """
     if arena is None:
-        arena = load_arena()
+        arena, _snapshot, _rank_only = load_agentic()
+    margin = float(cfg.get("alt_margin", 10.0))
     cell = {}
     source = {}
     info = {}
@@ -526,36 +610,52 @@ def fill_matrix(cfg, rows, arena=None):
                     continue
                 if classify_model(cfg, row["id"], row["name"]) != tier:
                     continue
-                score = arena_of(arena, row["id"])
-                if score is None:
-                    continue
-                candidates.append((row, score))
+                for contender in contenders_of(arena, row["id"]):
+                    candidates.append((row, contender))
             if not candidates:
                 continue
-            candidates.sort(key=lambda rs: (-(rs[0].get("created") or 0), rs[0]["id"]))
+            candidates.sort(key=lambda rc: (rc[1]["rank"],
+                                            -(rc[0].get("created") or 0),
+                                            rc[0]["id"],
+                                            rc[1].get("effort") or ""))
             pick_row, pick_score = candidates[0]
             alts = []
-            for row, score in candidates[1:]:
+            for row, contender in candidates[1:]:
                 alts.append({"id": row["id"], "name": row["name"], "sum": row["sum"],
-                             "rating": score["rating"], "rank": score["rank"],
-                             "board": score["board"], "created": row.get("created") or 0})
+                             "rating": contender["rating"], "rank": contender["rank"],
+                             "effort": contender["effort"], "board": contender["board"],
+                             "created": row.get("created") or 0})
             flag = None
-            best = None
-            for alt in alts:
-                if alt["board"] != pick_score["board"]:
+            # Rank decides the pick, so no alternative can outrank it. The useful
+            # flag is therefore the budget story: the best contender for this cell
+            # was passed over because it sits above the tier's cap. An empty cell
+            # has the same reason, stated under `## Alternatives`.
+            blocked = []
+            for row in rows:
+                if row["vendor"] != vendor or row["sum"] is None or row["sum"] <= cap:
                     continue
-                if alt["rating"] < pick_score["rating"] + 10.0:
+                if is_excluded_id(cfg, row["id"]) or is_excluded_family(cfg, row["id"], row["name"]):
                     continue
-                if best is None or alt["rating"] > best["rating"]:
-                    best = alt
-            if best is not None:
-                flag = "Alt: %s %.2f %s, Elo %.1f (#%d)" % (
-                    short_name(best["name"]), best["sum"], RUB, best["rating"], best["rank"])
+                if classify_model(cfg, row["id"], row["name"]) != tier:
+                    continue
+                for contender in contenders_of(arena, row["id"]):
+                    blocked.append((row, contender))
+            if blocked:
+                blocked.sort(key=lambda rc: (rc[1]["rank"], rc[0]["id"]))
+                best_row, best_contender = blocked[0]
+                if best_contender["rank"] < pick_score["rank"]:
+                    flag = ("Over cap: %s %s (#%d) ranks better than this pick but exceeds "
+                            "the %s ceiling of %.0f %s" % (
+                                short_name(best_row["name"]), fmt_money(best_row["sum"]),
+                                best_contender["rank"], tier, cap, RUB))
             cell[(tier, vendor)] = pick_row["id"]
             source[(tier, vendor)] = "heuristic"
             info[(tier, vendor)] = {
                 "board": pick_score["board"], "rating": pick_score["rating"],
-                "rank": pick_score["rank"], "alts": alts, "flag": flag,
+                "rank": pick_score["rank"], "effort": pick_score.get("effort") or "",
+                "index": pick_score.get("index", pick_score["rating"]),
+                "contender": pick_score.get("arena_name", ""),
+                "alts": alts, "flag": flag,
             }
     return cell, source, info
 
@@ -823,7 +923,7 @@ def cmd_snapshot(args):
     resolver = _Resolver(
         lambda ref: resolve_ref_catalogue(ref, by_id, concrete_by_key),
         lambda mid: sum_by_id.get(mid))
-    arena = load_arena()
+    arena, arena_snapshot, arena_rank_only = load_agentic()
     cell, source, _cellinfo = fill_matrix(cfg, rows, arena)
     cell, source, unresolved, matrix_over_cap = apply_overrides(
         cfg, cell, source, selection, resolver)
@@ -1312,7 +1412,7 @@ def cmd_report(args):
             "created": meta.get(mid, {}).get("created") or 0,
         })
 
-    arena = load_arena()
+    arena, arena_snapshot, arena_rank_only = load_agentic()
     cell, source, cellinfo = fill_matrix(cfg, rows, arena)
     cell, source, unresolved, matrix_over_cap = apply_overrides(
         cfg, cell, source, selection, resolver)
@@ -1334,6 +1434,17 @@ def cmd_report(args):
     out.append("- Cost ceiling (preset pools, per tier): %s %s per 1M tokens, sum of prompt + "
                "completion" % (ceilings_txt, RUB))
     out.append("- Matrix ceiling (per tier): %s %s per 1M tokens" % (caps_txt, RUB))
+    out.append("- Ranking source: %s \u2014 Agent Arena Index (snapshot %s)"
+               % (cfg.get("arena_ranking_source", "https://arena.ai/leaderboard/agent"),
+                  arena_snapshot or "UNDATED"))
+    stale_days = staleness_days(arena_snapshot, day)
+    if stale_days is not None and stale_days > int(cfg.get("stale_after_days", 28)):
+        out.append("")
+        out.append("> \u26a0 **Agent Arena snapshot is %d days old** (\u2026%s, threshold %d). "
+                   "Re-fetch `%s` and re-run `arena_import.py` before trusting these ranks."
+                   % (stale_days, arena_snapshot, int(cfg.get("stale_after_days", 28)),
+                      cfg.get("arena_ranking_source", "https://arena.ai/leaderboard/agent")))
+        out.append("")
     out.append("- Source of truth:")
     for line in cfg["currency_note"]["header_lines"]:
         out.append("  - %s" % line)
@@ -1353,19 +1464,21 @@ def cmd_report(args):
     # Cell-format legend
     out.append("## Cell format")
     out.append("")
-    out.append("A cell is filled by the **newest Arena-ranked model of the right class at "
+    out.append("A cell is filled by the **best Agent Arena Index rank of the right class at "
                "or below that tier's matrix cap (%s %s)** (prompt + completion). Class is "
                "declared per provider in `config.json` (`provider_tiers`); a model is eligible "
-               "only when it has an Arena row, and legacy/excluded families never fill a cell."
+               "only when it has an Agent Arena contender row, and legacy/excluded families "
+               "never fill a cell."
                % (caps_txt, RUB))
     out.append("")
     out.append("- `<model>` is the catalogue name with the vendor prefix stripped "
                "(e.g. `Claude Haiku 5.5`).")
     out.append("- `<sum>` is that model's sum price, 2 decimals, `\u20bd` per 1M tokens.")
-    out.append("- `Elo`/`#rank` come from the Arena board; `text` is the default board and "
-               "`webdev` is a different scale, used only when the model has no text row.")
-    out.append("- An empty cell renders as `\u2014`: no Arena-ranked model of that class for "
-               "that vendor fits under that tier's cap (%s %s)." % (caps_txt, RUB))
+    out.append("- `#rank` is the contender's Agent Arena Index rank; `index` follows in the "
+               "Alternatives section. Effort (`Max`/`High`/`Low`) is part of a contender's "
+               "identity, so two efforts of one model compete as two models.")
+    out.append("- An empty cell renders as `\u2014`: no Agent Arena-ranked model of that class "
+               "for that vendor fits under that tier's cap (%s %s)." % (caps_txt, RUB))
     out.append("")
 
     # Preset pools FIRST: this is the "what I actually run" view.
@@ -1416,8 +1529,8 @@ def cmd_report(args):
     out.append(md_table(header, body))
     out.append("")
     out.append("> Each cell is `model (sum, #rank)`. Sum is rounded once from the raw "
-               "per-token prices. Full picks, Elo and priced alternatives are under "
-               "`## Alternatives`.")
+               "per-token prices. Full picks, Agent Arena Index and priced alternatives are "
+               "under `## Alternatives`.")
     out.append("")
 
     # Alternatives: one paragraph per cell, grouped by vendor.
@@ -1457,22 +1570,25 @@ def cmd_report(args):
             sumv = latest_sums.get(mid)
             rating = info.get("rating")
             rank = info.get("rank")
-            board = info.get("board", "text")
-            out.append("- **%s** \u2014 %s \u2014 %.2f %s \u2014 %s board \u2014 Elo %s \u2014 #%s"
-                       % (tier, display_name(cfg, mid, short_name(meta.get(mid, {}).get("name", mid))), sumv, RUB,
-                          board, ("%.1f" % rating) if rating is not None else EM_DASH,
+            effort = info.get("effort") or ""
+            effort_txt = (" %s" % effort) if effort else ""
+            out.append("- **%s** \u2014 %s%s \u2014 %.2f %s \u2014 index %s \u2014 #%s"
+                       % (tier, display_name(cfg, mid, short_name(meta.get(mid, {}).get("name", mid))),
+                          effort_txt, sumv, RUB,
+                          ("%.1f" % rating) if rating is not None else EM_DASH,
                           rank if rank is not None else EM_DASH))
             for alt in info.get("alts", []):
-                out.append("  - %s \u2014 %.2f %s \u2014 Elo %.1f \u2014 #%d (%s)"
-                           % (short_name(alt["name"]), alt["sum"], RUB, alt["rating"],
-                              alt["rank"], alt["board"]))
+                alt_effort = (" %s" % alt["effort"]) if alt.get("effort") else ""
+                out.append("  - %s%s \u2014 %.2f %s \u2014 index %.1f \u2014 #%d"
+                           % (short_name(alt["name"]), alt_effort, alt["sum"], RUB, alt["rating"],
+                              alt["rank"]))
             if info.get("flag"):
                 out.append("  - \u26a0 %s" % info["flag"])
             out.append("")
         out.append("")
 
-    # Unranked (excluded): under the ceiling but no Arena row.
-    out.append("## Unranked (excluded)")
+    # Unranked: under the ceiling but no Agent Arena contender row.
+    out.append("## Unranked")
     out.append("")
     unranked = [row for row in rows
                 if row["sum"] is not None
@@ -1482,18 +1598,28 @@ def cmd_report(args):
                 and row["vendor"] in vendors]
     unranked.sort(key=lambda r: (r["vendor"], r["id"]))
     if unranked:
-        out.append("Models within their tier's cap (%s %s) with no Arena row \u2014 never "
-                   "eligible for a cell:" % (caps_txt, RUB))
+        out.append("Models within their tier's cap (%s %s) with no Agent Arena contender row "
+                   "\u2014 never eligible for a cell:" % (caps_txt, RUB))
         out.append("")
         for row in unranked:
             out.append("- %s \u2014 %.2f %s \u2014 %s \u2014 tier %s"
                        % (display_name(cfg, row["id"]), row["sum"], RUB, short_name(row["name"]),
                           classify_model(cfg, row["id"], row["name"])))
     else:
-        out.append("None \u2014 every model within its tier's cap has an Arena row.")
+        out.append("None \u2014 every model within its tier's cap has an Agent Arena row.")
     out.append("")
+    if arena_rank_only:
+        out.append("### Rank-only contenders")
+        out.append("")
+        out.append("Ranked by arena.ai but absent from the RouterAI catalogue, so they have no "
+                   "price and can never fill a cell:")
+        out.append("")
+        for contender in sorted(arena_rank_only, key=lambda c: c["rank"]):
+            out.append("- %s \u2014 #%d \u2014 index %.1f" % (
+                contender["arena_name"], contender["rank"], contender["index"]))
+        out.append("")
 
-    # Notes: picks that are not the highest-scoring sibling, and webdev usage.
+    # Notes: picks that are not the best-scoring contender.
     out.append("## Notes")
     out.append("")
     note_lines = []
@@ -1501,14 +1627,8 @@ def cmd_report(args):
         for vendor in vendors:
             info = cellinfo.get((tier, vendor))
             if info and info.get("flag"):
-                note_lines.append("- %s / %s \u2014 newest pick is not the top scorer; %s"
-                                  % (tier, vendor, info["flag"]))
-    webdev_cells = [(t, v) for (t, v), inf in cellinfo.items() if inf.get("board") == "webdev"]
-    if webdev_cells:
-        note_lines.append("- `webdev` board used for %s \u2014 a different scale from `text`, "
-                          "not directly comparable and excluded from the chart frontier."
-                          % ", ".join("%s/%s" % tv for tv in
-                                      sorted(webdev_cells, key=lambda tv: (tv[1], tv[0]))))
+                note_lines.append("- %s / %s \u2014 %s" % (tier, vendor, info["flag"]))
+    webdev_cells = []
     if not note_lines:
         note_lines.append("- No cell needed a flag note.")
     out.extend(note_lines)
@@ -1518,9 +1638,10 @@ def cmd_report(args):
     out.append("## Charts")
     out.append("")
     out.append("- `charts.html` \u2014 the only chart artifact: interactive preset charts "
-               "plus two Elo-vs-price scatter panels (matrix picks; matrix picks + the "
-               "`## Alternatives` models). Text-board points filled, webdev hollow, the "
-               "dashed frontier computed over matrix picks only.")
+               "plus two index-vs-price scatter panels (matrix picks; matrix picks + the "
+               "`## Alternatives` models). Points are positioned by the Agent Arena Index "
+               "and coloured by vendor; the dashed frontier is computed over matrix picks "
+               "only.")
     out.append("- A shared fast/medium/heavy filter grays out non-selected tiers on both "
                "scatter panels without removing any dot; unchecked-all shows everything.")
     out.append("")
@@ -1786,7 +1907,8 @@ def scatter_points(cfg, cell, cellinfo, latest_sums, meta):
             "sum": round(float(latest_sums[mid]), 2),
             "rating": round(float(info["rating"]), 3),
             "rank": int(info["rank"]),
-            "board": info.get("board", "text"),
+            "effort": info.get("effort") or "",
+            "board": "agentic",
             "color": vendor_color(cfg, vendor),
             "kind": "pick",
         })
@@ -1816,7 +1938,8 @@ def alternative_points(cfg, cell, cellinfo):
                 "sum": round(float(alt["sum"]), 2),
                 "rating": round(float(alt["rating"]), 3),
                 "rank": int(alt["rank"]),
-                "board": alt.get("board", "text"),
+                "effort": alt.get("effort") or "",
+                "board": "agentic",
                 "color": vendor_color(cfg, vendor),
                 "kind": "alt",
             })
@@ -2069,7 +2192,7 @@ __SECTIONS__
     ttl.textContent = title;
     svg.appendChild(ttl);
 
-    // Elo window autoscaled to THIS panel's own dots.
+    // Index window autoscaled to THIS panel's own dots.
     var rmin = Infinity, rmax = -Infinity;
     pts.forEach(function(p){ if (p.rating < rmin) { rmin = p.rating; } if (p.rating > rmax) { rmax = p.rating; } });
     rmin = Math.floor(rmin / 10) * 10 - 10;
@@ -2103,8 +2226,9 @@ __SECTIONS__
     yt.textContent = ylabel;
     svg.appendChild(yt);
 
-    // Pareto frontier over PICKS on the TEXT board only; alternatives never join it.
-    var picksText = pts.filter(function(p){ return p.kind === 'pick' && p.board === 'text'; });
+    // Pareto frontier over PICKS only; alternatives never join it. Every point is
+    // already on the Agent Arena Index, so there is one comparable scale.
+    var picksText = pts.filter(function(p){ return p.kind === 'pick'; });
     var front = [];
     picksText.forEach(function(p){
       var dominated = picksText.some(function(q){
@@ -2124,15 +2248,10 @@ __SECTIONS__
       var r = thin ? 3.2 : 5;
       var col = dotColor(p);
       var el;
-      if (p.board === 'text') {
-        el = svgEl('circle', {cx: x, cy: y, r: r, fill: col, stroke: col});
-      } else {
-        el = svgEl('circle', {cx: x, cy: y, r: r, fill: '#ffffff', stroke: col,
-                              'stroke-width': thin ? 1.2 : 1.6, 'stroke-dasharray': '3 2'});
-      }
+      el = svgEl('circle', {cx: x, cy: y, r: r, fill: col, stroke: col});
       if (col === GRAY) { el.setAttribute('opacity', '0.85'); }
       el.addEventListener('mouseenter', function(){
-        tip.textContent = p.vendor + ' / ' + p.tier + ' - ' + p.model + ' - ' + fmt(p.sum) + ' RUB - Elo ' + p.rating + ' - #' + p.rank + ' - ' + p.board + (thin ? ' - alternative' : '');
+        tip.textContent = p.vendor + ' / ' + p.tier + ' - ' + p.model + (p.effort ? ' (' + p.effort + ')' : '') + ' - ' + fmt(p.sum) + ' RUB - index ' + p.rating + ' - #' + p.rank + (thin ? ' - alternative' : '');
         var box = host.getBoundingClientRect();
         tip.style.left = (x / W * box.width) + 'px';
         tip.style.top = (y / H * box.height) + 'px';
@@ -2162,9 +2281,9 @@ __SECTIONS__
   function renderScatterPanels(){
     var EM = String.fromCharCode(8212);
     drawScatterPanel('host-scatter', 'tip-scatter', DATA.scatter || [],
-      'Matrix picks ' + EM + ' Elo vs sum price', 'Elo (Arena)');
+      'Matrix picks ' + EM + ' index vs sum price', 'Agent Arena Index');
     drawScatterPanel('host-combined', 'tip-combined', DATA.combined || [],
-      'Elo vs price ' + EM + ' matrix picks + alternatives', 'Elo (Arena)');
+      'Index vs price ' + EM + ' matrix picks + alternatives', 'Agent Arena Index');
   }
 
   function bindTierFilter(){
@@ -2237,7 +2356,7 @@ def cmd_chart(args):
             "sum": latest_sums[mid],
             "created": meta.get(mid, {}).get("created") or 0,
         })
-    arena = load_arena()
+    arena = load_agentic()[0]
     cell, _source, cellinfo = fill_matrix(cfg, rows, arena)
     cell, _source, _unresolved, _over = apply_overrides(
         cfg, cell, _source, selection, resolver)
@@ -2258,7 +2377,7 @@ def cmd_chart(args):
     data = chart_payload(cfg, day, days, presets, series, meta, scatter, alts)
     sections = []
     sections.append('<section id="scatter">')
-    sections.append('<h2>Elo vs price &mdash; matrix picks</h2>')
+    sections.append('<h2>Index vs price &mdash; matrix picks</h2>')
     sections.append('<div class="tierfilter" id="tier-filter-controls">'
                     '<span class="tierfilter-label">Tier filter (grays out, never removes):</span>'
                     '<label><input type="checkbox" data-tier="fast" checked> fast</label>'
@@ -2269,7 +2388,7 @@ def cmd_chart(args):
     sections.append('<p class="sub">Ceiling %s RUB (prompt+completion). Hollow points = webdev board (different scale, excluded from frontier). The tier filter above grays out non-selected tiers on both scatter charts.</p>' % fmt_money(chart_axis_max(cfg)))
     sections.append('</section>')
     sections.append('<section id="combined">')
-    sections.append('<h2>Elo vs price &mdash; matrix picks + alternatives</h2>')
+    sections.append('<h2>Index vs price &mdash; matrix picks + alternatives</h2>')
     sections.append('<div class="host" id="host-combined"><div class="tip" id="tip-combined"></div></div>')
     if alts:
         sections.append('<p class="sub">Small solid dots are the same-tier under-cap alternatives '
@@ -2964,7 +3083,7 @@ def cmd_tiers(args):
              "sum": ctx["latest_sums"][mid],
              "created": ctx["meta"].get(mid, {}).get("created") or 0}
             for mid in sorted(ctx["latest_sums"])]
-    cell, source, _info = fill_matrix(cfg, rows, load_arena())
+    cell, source, _info = fill_matrix(cfg, rows, load_agentic()[0])
     cell, source, unresolved, over_cap = apply_overrides(
         cfg, cell, source, selection, ctx["resolver"])
 

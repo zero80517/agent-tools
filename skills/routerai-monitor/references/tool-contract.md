@@ -3,13 +3,17 @@
 Single file, stdlib only, Python 3.9-compatible syntax, UTF-8. Run from the skill
 folder.
 
+Two scripts ship here: `scripts/routerai_monitor.py` (DB, report, charts, presets) and
+`scripts/arena_import.py` (frozen ranking CSV). Both are stdlib-only and neither makes a
+network call.
+
 ## Commands and exit codes
 
 | Command | Purpose | Exit codes |
 | --- | --- | --- |
 | `snapshot` | Store every chat model (one row per day, model, dim); archive the raw payload; compute matrix + presets. | 0 ok; non-zero on fetch/parse failure. |
-| `report` | Write + print `reports/<day>/report.md`; write the overrides file at the skill root. | 0 = no **selected** model's sum changed; 1 = at least one selected model's sum changed (**by design**); 2 = no snapshots in DB. Over-budget presets are warnings, never a refusal, so there is no 3. |
-| `chart` | Write the single self-contained `charts.html` into `reports/<day>/` (preset charts plus two Elo-vs-price scatter panels: matrix picks, and matrix picks + the `## Alternatives` models); delete legacy per-tier charts and any stale `chart_*.svg` twins in that day. | 0 ok; 2 = no snapshots in DB. |
+| `report` | Write + print `reports/<day>/report.md`; write the overrides file at the skill root. | 0 = no **selected** model's sum changed; 1 = at least one selected model's sum changed (**by design, not an error**); 2 = no snapshots in DB. Over-budget presets are warnings, never a refusal, so there is no 3. |
+| `chart` | Write the single self-contained `charts.html` into `reports/<day>/` (preset charts plus two index-vs-price scatter panels: matrix picks, and matrix picks + the `## Alternatives` contenders); delete legacy per-tier charts and any stale `chart_*.svg` twins in that day. | 0 ok; 2 = no snapshots in DB. |
 | `import <csv>` | Append historical points (`day,model_id,dim,value_rub_per_1m`). | 0 ok; 2 = file missing. |
 | `endpoints <model_id>` | Print per-provider `pricing` / `variable_pricings`. Read-only, no DB write. | 0 ok; 2 = fetch/HTTP error. |
 | `tiers` | Print the matrix and each cell's source. **DB-only.** | 0 ok; 2 = no snapshots. |
@@ -19,9 +23,39 @@ folder.
 `tiers`, `pools` and `apply` never hit the network — they read the last snapshot from
 the DB. (The previous `tiers` fetched; that is fixed.)
 
-The script stays a **single stdlib-only file**; the optional `scripts/test_apply.py`
-is a developer unittest file, not an installed module, and uses only the standard
-library. Run it with `python -m unittest discover -s scripts -p "test_apply.py"`.
+## `arena_import.py` (frozen ranking CSV)
+
+```
+python scripts/arena_import.py page.html
+python scripts/arena_import.py payload.json --json
+```
+
+arena.ai refuses plain HTTP (403 for every User-Agent) and its `robots.txt` disallows
+`/api/` and `/nextjs-api/`, so this script deliberately contains **no network code**.
+Fetch the agentic board (`https://arena.ai/leaderboard/agent`) out-of-band in a browser
+and save the page, or extract the payload as JSON, then import it.
+
+- Positional `artifact` — saved page (`.html`, the default mode) or extracted payload
+  (`.json`, requires `--json`). `--out` overrides the target (default
+  `data/arena_agentic.csv`).
+- Parses the ld+json `ItemList` (roster: position + name + slug) and the Next.js RSC
+  payload (`avgScore`, `sessions`, org, rank), then derives
+  `index = 1100 + 1000 * avgScore`.
+- Writes deterministic columns: `catalogue_id, arena_name, effort, rank, index,
+  sessions, contender, snapshot_date`.
+- Carries an existing `catalogue_id` forward by contender slug — the name → catalogue
+  mapping is a human decision, never invented by a scrape. Contenders with no id become
+  **rank-only contenders** (rank shown, no price, cannot fill a cell); none are dropped.
+- Exit codes: **0** ok, **1** on a missing/unknown artifact or a parse failure (argparse
+  usage errors exit **2**). A page
+  with no board date still imports but prints
+  `warning: no board date found; the staleness check cannot age this snapshot` to
+  stderr. Never writes the DB.
+
+The script stays stdlib-only; `scripts/test_apply.py` is a developer unittest file, not
+an installed module. Run it with
+`python -m unittest discover -s scripts -p "test_apply.py"`.
+
 
 ## What `snapshot` stores
 
@@ -45,9 +79,9 @@ library. Run it with `python -m unittest discover -s scripts -p "test_apply.py"`
    stored, <E−C> non-chat kept in data/raw/ only`).
 2. `> Only 1 snapshot day so far — this is a single date, never a trend.` when there
    is exactly one day.
-3. `## Cell format` — the model-class legend plus its sub-bullets (newest Arena-ranked
-   model of the declared tier at/below that tier's cap; Arena-only eligibility; `text`
-   default, `webdev` fallback).
+3. `## Cell format` — the model-class legend plus its sub-bullets (best Agent Arena
+   rank of the declared tier at/below that tier's cap; agentic-board-only eligibility;
+   effort-split contenders count separately).
 4. `## Preset pools — RUB per 1M tokens` — one row per preset (`Preset | Models
    (fast → medium → heavy) | Price`), sorted by total then name; `OVER CEILING` when a
    tier breaks its cap (a warning, not a refusal).
@@ -55,16 +89,18 @@ library. Run it with `python -m unittest discover -s scripts -p "test_apply.py"`
    cell is `model (sum, #rank)`; the note says Sum is rounded once from the raw prices.
    There are **no** per-dimension matrices.
 6. `## Alternatives` — grouped by vendor, one bullet per tier: the pick (`model — sum ₽
-   — <board> board — Elo — #rank`), then other same-tier under-cap models **newest
-   first** (`model — sum ₽ — Elo — #rank (board)`), then any `⚠ Alt:` flag. An empty
-   cell reads `Empty — <reason>` (`cheapest over budget: …` or `no ranked model under
-   the tier cap`).
-7. `## Unranked (excluded)` — chat models under their tier's ceiling with no Arena row,
-   sorted by vendor then id; `None — …` when every under-cap model is ranked.
-8. `## Notes` — picks that are not the top scorer (`⚠ Alt:`), and every cell that fell
-   back to the `webdev` board.
+   — Agent Arena Index — #rank`), then the other same-tier under-cap contenders **best
+   rank first** (`model — sum ₽ — index — #rank`), then any `Over cap:` flag naming a
+   better-ranked contender blocked by the ceiling. An empty cell reads
+   `Empty — <reason>` (`cheapest over budget: …` or `no ranked model under the tier
+   cap`).
+7. `## Unranked` — under-cap contenders with no catalogue id (**rank-only contenders**:
+   rank shown, no price, cannot fill a cell) plus models excluded for price/vendor
+   reasons, sorted by vendor then id; `None — …` when nothing is left over.
+8. `## Notes` — cells carrying an `Over cap:` flag (a better-ranked contender blocked by
+   the tier ceiling).
 9. `## Charts` — points at the single `charts.html` artifact (preset charts plus the
-   two Elo-vs-price scatter panels) and at the shared fast/medium/heavy tier filter.
+   two index-vs-price scatter panels) and at the shared fast/medium/heavy tier filter.
    No per-preset SVG line.
 10. `## Changes since previous snapshot` — new / removed **selected** models and price
     changes, all restricted to the selected set.
@@ -152,8 +188,8 @@ Every filled matrix cell is one chosen model, rendered as `<model> (sum, #rank)`
 
 | Cell | Text | What it means |
 | --- | --- | --- |
-| filled | `<name> (65.03, #166)` | the chosen model's sum price (2 dp) and its Arena rank on the board it was scored on. |
-| empty | `—` | no Arena-ranked model of that class for that vendor fits under the tier's cap (reason in `## Alternatives`). |
+| filled | `<name> (65.03, #166)` | the chosen model's sum price (2 dp) and its Agent Arena rank. |
+| empty | `—` | no agentic-ranked contender of that class for that vendor fits under the tier's cap (reason in `## Alternatives`). An empty cell is correct output, not a failure. |
 
 `<name>` is the catalogue `name` with the vendor prefix stripped (`Anthropic: Claude
 Haiku 5.5` → `Claude Haiku 5.5`). Numbers use 2 decimals, no thousands separator —
@@ -191,25 +227,35 @@ hold:
 - not `is_excluded_family` (`exclude_families`: `gpt-oss, gemma, llama, contributor,
   open, flashx`, matched against product slug + short name, so `open` does not knock out
   `openai/…`);
-- `classify_model(...) == tier`;
-- `arena_of(arena, id)` is not `None` — **it has an Arena row** (text board preferred,
-  else webdev).
+- `classify_model(...) == tier`, where a vendor effort split wins over the name rules
+  (`z-ai`: `flash` → `fast`, everything else → `heavy`, no medium — the DeepSeek
+  flash/pro shape);
+- `arena_of(arena, id)` is not `None` — **it has an Agent Arena contender row**.
 
-Among candidates it sorts by `(-created, id)`: the **newest model wins**, ties by id.
-It returns alternatives (the rest, newest first) and raises a `⚠ Alt:` flag when the
-best older same-board sibling scores ≥10 Elo above the pick. Price is a **ceiling** — a
-per-tier eligibility filter, never a budget gate, and never a ranking signal.
+A contender is a `(catalogue_id, effort)` pair, so one catalogue id can contribute two
+competing contenders (`GPT-6 Luna (Max)` #38 and `GPT-6 Luna (Low)` #61 are separate).
+Among candidates it sorts by `(rank, created, contender)`: the **best agentic rank
+wins** (lower rank number), `created` only breaking ties. It returns the rest as
+alternatives, best rank first, and raises an `Over cap:` flag when a better-ranked
+contender for the cell is blocked by the tier ceiling (`alt_margin = 10` index points
+decides how much better it must be). Price is a **ceiling** — a per-tier eligibility
+filter, never a budget gate, and never a ranking signal.
 
-Arena data comes from `load_arena()`, which reads `data/arena_scores.csv` and
-`data/arena_aliases.csv`:
+Arena data comes from `load_agentic()`, which reads `data/arena_agentic.csv` (the
+Agent Arena Index) and `data/arena_aliases.csv`:
 
+- The Board is `https://arena.ai/leaderboard/agent`; the CSV metric is `index`
+  (`1100 + 1000 * avgScore`, roughly 821–1435) — **not** a rating. Ordering is
+  rank-first; there is no second board and no fallback scale.
 - `arena_aliases.csv` (`arena_name, catalogue_id`) renames rows where the catalogue id
-  differs from Arena's name. **The alias always beats the CSV's own `catalogue_id`
-  column**; the CSV id is only a fallback.
-- Board is the row's `scale` (`text` | `webdev`); `arena_of()` prefers `text`, falling
-  back to `webdev` only when there is no text row. Within a board the lowest `rank`
-  wins. Rows that resolve to no catalogue id are dropped and can never make a model
-  eligible.
+  differs from Arena's name; `Qwen3.8-Flash-Next` is treated as `Qwen3.8 Flash`. **The
+  alias always beats the CSV's own `catalogue_id` column**; the CSV id is only a
+  fallback.
+- Rows that resolve to no catalogue id are **rank-only contenders**: kept for display,
+  never eligible to fill a cell.
+- `data/arena_scores.csv` (the old LMArena snapshot) is retained frozen for history
+  only and is never consulted for eligibility or picks.
+
 
 `apply_overrides()` then lays `tiers.yml` `selection:` entries on top. An override
 above the cap is **kept** with a stderr warning (`override wins`); an override that
@@ -227,8 +273,9 @@ selection:
 
 `selection:` holds **overrides only**; `heuristic: fill` (default on) fills every cell
 not overridden. `heuristic: off` disables the fill. Unknown tier keys and unresolved
-ids warn on stderr and never crash. Cell sources: `heuristic` (Arena-scored fill),
-`override` (`tiers.yml`), `unresolved` (bad override id), `empty` (no eligible model).
+ids warn on stderr and never crash. Cell sources: `heuristic` (Agent Arena-scored fill),
+`override` (`tiers.yml`), `unresolved` (bad override id), `empty` (no eligible
+contender — legitimate output).
 
 ## `pools.yml` presets
 
@@ -273,14 +320,13 @@ provider families it does not recognise:
 - One shared **tier filter** (fast/medium/heavy checkboxes, all on by default) sits above
   the first scatter panel and drives both panels: a non-selected tier is drawn gray,
   never removed; none checked == everything coloured.
-- First panel — **Elo vs price, matrix picks only**: `scatter_points()` emits one point
-  per filled cell (vendor, tier, short model, sum, Elo/rating, rank, board, colour,
+- First panel — **index vs price, matrix picks only**: `scatter_points()` emits one point
+  per filled cell (vendor, tier, short model, sum, Agent Arena Index, rank, colour,
   `kind: "pick"`), sorted by `(tier_rank, vendor_rank, model)` so it is deterministic.
   x = sum RUB, linear over the maximum effective ceiling (1000 ₽ with the shipped
-  config) with 100-₽ gridlines; y = Elo, autoscaled per panel. Text-board points are
-  filled, webdev points hollow/dashed; the Pareto frontier is computed over picks on the
-  text board only. The tooltip shows vendor, tier, model, sum, Elo, rank, board.
-- Second panel — **"Elo vs price — matrix picks + alternatives"**: the picks plus
+  config) with 100-₽ gridlines; y = index, autoscaled per panel. The Pareto frontier is
+  computed over picks. The tooltip shows vendor, tier, model, sum, index, rank.
+- Second panel — **"Index vs price — matrix picks + alternatives"**: the picks plus
   `alternative_points()`, which flattens each cell's `info["alts"]` (the same list the
   report prints under `## Alternatives`), attaching tier and vendor from the
   `(tier, vendor)` key and marking `kind: "alt"`. No wider-catalogue lookup, and
@@ -414,12 +460,16 @@ Edit `config.json`; no code change:
   `tier_ceiling_rub` — per-tier overrides layered on top (`{"heavy": 1000}` shipped),
   resolved through one map so the matrix cap and preset ceiling cannot drift apart.
   Effective caps: fast 500, medium 500, heavy 1000 ₽.
+- `stale_after_days` — **28**; when the `arena_agentic.csv` `snapshot_date` is older than
+  this, `report` prints a staleness warning banner. `alt_margin` (10 index points) sets
+  the margin for the `Over cap:` flag.
 - `vendor_colors`, `vendor_styles` — chart styling.
 - `monitored_dims` — `["input","output","sum"]`; drives `import`/reprices only, not a
   rendered per-dimension matrix. `dim_sources` maps a dim to its `pricing` key
   (including `cache_read` → `input_cache_read`, `cache_write` → `input_cache_write`).
 
-The Arena snapshot itself is data, not config: `data/arena_scores.csv` (boards) and
+The Arena snapshot itself is data, not config: `data/arena_agentic.csv` (the Agent
+Arena Index — the sole ranking source) and
 `data/arena_aliases.csv` (renames). Edit those files to change eligibility.
 
 ## Currency (verified, not inferred)
