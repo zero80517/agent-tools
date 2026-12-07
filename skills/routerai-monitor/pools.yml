@@ -67,4 +67,14 @@ pools:
     heavy:
       model: ~deepseek/deepseek-v4-pro-latest
       reasoning_effort: high
+  flash-glm-minimax:
+    fast:
+      model: z-ai/glm-5.3-flash
+      reasoning_effort: low
+    medium:
+      model: z-ai/glm-5.3
+      reasoning_effort: high
+    heavy:
+      model: minimax/minimax-m4
+      reasoning_effort: high
 

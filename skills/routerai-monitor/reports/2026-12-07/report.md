@@ -11,7 +11,7 @@
   - routerai.ru/llms-full.txt ~841: pricing = ₽ for this provider
   - cross-check: aion-labs/aion-2.0 pricing.prompt 8.6713328e-05 × 1e6 = 86.71 ₽, matching the ₽/1M figure published for that model
 - Snapshot days on record: 4
-- Catalogue: 620 entries fetched, 314 chat models stored, 306 non-chat kept in `data/raw/` only
+- Catalogue: 622 entries fetched, 315 chat models stored, 307 non-chat kept in `data/raw/` only
 
 ## Cell format
 
@@ -26,9 +26,10 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 | Preset | Models (fast → medium → heavy) | Price |
 |---|---|---|
-| glm-flash-ds-flash-pro | fast: GLM 5.3 Flash @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 642.97 |
-| deepseek-flash-pro | fast: DeepSeek V4.1 Flash 1017 @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 658.58 |
-| glm-haiku-deepseek | fast: GLM 5.3 Flash @low → medium: Claude Haiku 5.5 @medium → heavy: DeepSeek V4 Pro 0813 @high | 674.62 |
+| glm-flash-ds-flash-pro | fast: GLM 5.3 Flash @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 233.03 |
+| deepseek-flash-pro | fast: DeepSeek V4.1 Flash 1017 @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 248.64 |
+| glm-haiku-deepseek | fast: GLM 5.3 Flash @low → medium: Claude Haiku 5.5 @medium → heavy: DeepSeek V4 Pro 0813 @high | 264.68 |
+| flash-glm-minimax | fast: GLM 5.3 Flash @low → medium: GLM 5.3 @high → heavy: MiniMax M4 @high | 591.14 |
 
 > Price is the sum of the three tiers' sum prices. Each tier has its own ceiling (fast 500.00, medium 500.00, heavy 1000.00 ₽); a tier over its ceiling is flagged OVER CEILING but never blocks `report` — the overrides file is still written.
 
@@ -38,7 +39,7 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 |---|---|---|---|---|---|---|---|---|---|---|
 | fast | Claude Haiku 5.5 (65.03, #34) | GPT-6 Luna (65.03, #38) | DeepSeek V4.1 Flash (66.77, #35) | — | Muse Ember (65.03, #40) | Qwen3.8 Flash (67.20, #59) | GLM 5.3 Flash (17.77, #55) | Gemini 3.8 Flash (487.76, #28) | MiniMax M3.1 Flash (73.16, #56) | — |
 | medium | — | — | — | — | — | Qwen4 35B A3B (31.43, #46) | — | — | MiniMax M4 (422.73, #17) | — |
-| heavy | — | — | DeepSeek V4 Pro 0813 (591.82, #49) | Kimi K3.1 Pro (871.47, #25) | — | Qwen4 Max (617.83, #22) | GLM 5.4 (563.64, #27) | Gemini 4 Hydrogen (975.52, #9) | — | — |
+| heavy | — | — | DeepSeek V4 Pro 0813 (181.88, #49) | Kimi K3.1 Pro (871.47, #25) | — | Qwen4 Max (617.83, #22) | GLM 5.4 (563.64, #27) | Gemini 4 Hydrogen (975.52, #9) | — | — |
 
 > Each cell is `model (sum, #rank)`. Sum is rounded once from the raw per-token prices. Full picks, Agent Arena Index and priced alternatives are under `## Alternatives`.
 
@@ -71,7 +72,7 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 - **medium** — Empty — no ranked model under 500
 
-- **heavy** — DeepSeek V4 Pro 0813 High — 591.82 ₽ — index 1073.4 — #49
+- **heavy** — DeepSeek V4 Pro 0813 High — 181.88 ₽ — index 1073.4 — #49
 
 
 ### Kimi
@@ -113,7 +114,7 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 - **heavy** — GLM 5.4 Max — 563.64 ₽ — index 1130.1 — #27
   - GLM 5.3 Max — 150.64 ₽ — index 1095.5 — #41
-  - GLM 5.2 Max — 140.91 ₽ — index 1086.7 — #45
+  - GLM 5.2 Max — 256.08 ₽ — index 1086.7 — #45
 
 
 ### Google
@@ -272,7 +273,7 @@ Ranked by arena.ai but absent from the RouterAI catalogue, so they have no price
 
 ## Changes since previous snapshot
 
-Comparing **2026-12-06** → **2026-12-07**. Only models selected by a preset or a matrix cell are compared; the rest of the 314 stored models is catalogue churn, not a price signal.
+Comparing **2026-12-06** → **2026-12-07**. Only models selected by a preset or a matrix cell are compared; the rest of the 315 stored models is catalogue churn, not a price signal.
 
 ### New selected models
 
@@ -284,16 +285,37 @@ Comparing **2026-12-06** → **2026-12-07**. Only models selected by a preset or
 
 ### Price changes
 
-- `deepseek/deepseek-v4-pro-0813` input: 22.03 → 197.27 (up 795.46%)
-- `deepseek/deepseek-v4-pro-0813` output: 66.10 → 394.55 (up 496.90%)
-- `deepseek/deepseek-v4-pro-0813` sum: 88.14 → 591.82 (up 571.45%)
+- `deepseek/deepseek-v4-pro-0813` input: 22.03 → 45.47 (up 106.40%)
+- `deepseek/deepseek-v4-pro-0813` output: 66.10 → 136.41 (up 106.37%)
+- `deepseek/deepseek-v4-pro-0813` sum: 88.14 → 181.88 (up 106.35%)
 - `deepseek/deepseek-v4.1-flash` input: 7.60 → 16.69 (up 119.61%)
 - `deepseek/deepseek-v4.1-flash` output: 30.41 → 50.08 (up 64.68%)
 - `deepseek/deepseek-v4.1-flash` sum: 38.01 → 66.77 (up 75.66%)
 
 ## Intraday reprices (same day)
 
-None recorded.
+| model | dim | old ₽ | new ₽ | detected (UTC) |
+| --- | --- | --- | --- | --- |
+| amazon/ergo-1.0 | sum | 341.43 | 357.69 | 2026-12-07T13:40:51Z |
+| amazon/ergo-1.0 | input | 82.92 | 86.71 | 2026-12-07T13:40:51Z |
+| amazon/ergo-1.0 | output | 258.51 | 270.98 | 2026-12-07T13:40:51Z |
+| amazon/ergo-1.0 | cache_read | 4.18 | 3.25 | 2026-12-07T13:40:51Z |
+| deepseek/deepseek-v4-pro-0813 | sum | 591.82 | 181.88 | 2026-12-07T13:40:51Z |
+| deepseek/deepseek-v4-pro-0813 | input | 197.27 | 45.47 | 2026-12-07T13:40:51Z |
+| deepseek/deepseek-v4-pro-0813 | output | 394.55 | 136.41 | 2026-12-07T13:40:51Z |
+| deepseek/deepseek-v4-pro-0813 | cache_read | 15.17 | 1.45 | 2026-12-07T13:40:51Z |
+| inclusionai/lingsante-3.1-air-vl | sum | 26.01 | 52.03 | 2026-12-07T13:40:51Z |
+| inclusionai/lingsante-3.1-air-vl | input | 6.50 | 13.01 | 2026-12-07T13:40:51Z |
+| inclusionai/lingsante-3.1-air-vl | output | 19.51 | 39.02 | 2026-12-07T13:40:51Z |
+| inclusionai/lingsante-3.1-air-vl | cache_read | 1.30 | 2.60 | 2026-12-07T13:40:51Z |
+| xiaomi/mimo-v2.6-flash-mopd | sum | 81.29 | 162.59 | 2026-12-07T13:40:51Z |
+| xiaomi/mimo-v2.6-flash-mopd | input | 27.10 | 54.20 | 2026-12-07T13:40:51Z |
+| xiaomi/mimo-v2.6-flash-mopd | output | 54.20 | 108.39 | 2026-12-07T13:40:51Z |
+| xiaomi/mimo-v2.6-flash-mopd | cache_read | 2.71 | 5.42 | 2026-12-07T13:40:51Z |
+| z-ai/glm-5.2 | sum | 140.91 | 256.08 | 2026-12-07T13:40:51Z |
+| z-ai/glm-5.2 | input | 32.52 | 60.97 | 2026-12-07T13:40:51Z |
+| z-ai/glm-5.2 | output | 108.39 | 195.10 | 2026-12-07T13:40:51Z |
+| z-ai/glm-5.2 | cache_read | 3.25 | 11.38 | 2026-12-07T13:40:51Z |
 
 ## Selection audit
 
@@ -323,7 +345,7 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 | medium | xAI | empty | — | — | — | — | — |
 | heavy | Anthropic | empty | — | — | — | — | — |
 | heavy | OpenAI | empty | — | — | — | — | — |
-| heavy | DeepSeek | heuristic | deepseek/deepseek-v4-pro-0813 | DeepSeek V4 Pro 0813 | 591.82 | agentic | 49 |
+| heavy | DeepSeek | heuristic | deepseek/deepseek-v4-pro-0813 | DeepSeek V4 Pro 0813 | 181.88 | agentic | 49 |
 | heavy | Kimi | heuristic | moonshotai/kimi-k3.1-pro | Kimi K3.1 Pro | 871.47 | agentic | 25 |
 | heavy | Meta | empty | — | — | — | — | — |
 | heavy | Qwen | heuristic | qwen/qwen4-max | Qwen4 Max | 617.83 | agentic | 22 |
@@ -335,7 +357,7 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 ## Overrides file
 
 - Path: `opencode-model-router.overrides.jsonc` (skill root; rewrite of the same file every run)
-- Presets written: 3, cheapest first; `activePreset` = `glm-flash-ds-flash-pro` (642.97 ₽).
+- Presets written: 4, cheapest first; `activePreset` = `glm-flash-ds-flash-pro` (233.03 ₽).
 - The provider-registration snippet and the `effort` caveat are comments at the top of the file.
 
 ```jsonc
@@ -358,6 +380,9 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 //
 
 // Required provider registration in opencode.jsonc:
+//   "minimax/minimax-m4": {}
+//   "z-ai/glm-5.3": {}
+//   "z-ai/glm-5.3-flash": {}
 //   "~anthropic/claude-haiku-latest": {}
 //   "~deepseek/deepseek-v4-flash-latest": {}
 //   "~deepseek/deepseek-v4-pro-latest": {}
@@ -365,23 +390,29 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 
 {
   "presets": {
-    // 642.97 ₽ per 1M tokens (17.77 fast + 33.38 medium + 591.82 heavy)
+    // 233.03 ₽ per 1M tokens (17.77 fast + 33.38 medium + 181.88 heavy)
     "glm-flash-ds-flash-pro": {
       "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1.88 },
-      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 33.3 }
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 10.24 }
     },
-    // 658.58 ₽ per 1M tokens (33.38 fast + 33.38 medium + 591.82 heavy)
+    // 248.64 ₽ per 1M tokens (33.38 fast + 33.38 medium + 181.88 heavy)
     "deepseek-flash-pro": {
       "fast": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1 },
-      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 17.73 }
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 5.45 }
     },
-    // 674.62 ₽ per 1M tokens (17.77 fast + 65.03 medium + 591.82 heavy)
+    // 264.68 ₽ per 1M tokens (17.77 fast + 65.03 medium + 181.88 heavy)
     "glm-haiku-deepseek": {
       "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/~anthropic/claude-haiku-latest", "reasoning": { "effort": "medium" }, "costRatio": 3.66 },
-      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 33.3 }
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 10.24 }
+    },
+    // 591.14 ₽ per 1M tokens (17.77 fast + 150.64 medium + 422.73 heavy)
+    "flash-glm-minimax": {
+      "fast": { "model": "routerai/z-ai/glm-5.3-flash", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/z-ai/glm-5.3", "reasoning": { "effort": "high" }, "costRatio": 8.48 },
+      "heavy": { "model": "routerai/minimax/minimax-m4", "reasoning": { "effort": "high" }, "costRatio": 23.79 }
     }
   },
   "activePreset": "glm-flash-ds-flash-pro"
@@ -390,8 +421,8 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 
 ## Data quality
 
-- Chat models stored: 314
-- Models selected (preset or matrix): 16
+- Chat models stored: 315
+- Models selected (preset or matrix): 17
 - Cells filled: 15 / 30
 - Cells empty: 15
 - Unresolved overrides: 0
