@@ -250,11 +250,8 @@ Models within their tier's cap (fast 500.00, medium 500.00, heavy 1000.00 ₽) w
 
 ## Charts
 
-- `charts.html` — interactive preset charts plus an **Elo vs price scatter** of the matrix picks (text-board points filled, webdev hollow, Pareto frontier over text-board points only).
-- Hover a point for its model; click a point to pin or unpin the name; click a legend entry to hide or show that model.
-- `chart_deepseek-flash-pro.svg` — static sum-price twin of `deepseek-flash-pro`.
-- `chart_glm-flash-ds-flash-pro.svg` — static sum-price twin of `glm-flash-ds-flash-pro`.
-- `chart_glm-haiku-deepseek.svg` — static sum-price twin of `glm-haiku-deepseek`.
+- `charts.html` — the only chart artifact: interactive preset charts plus two Elo-vs-price scatter panels (matrix picks; matrix picks + the `## Alternatives` models). Text-board points filled, webdev hollow, the dashed frontier computed over matrix picks only.
+- A shared fast/medium/heavy filter grays out non-selected tiers on both scatter panels without removing any dot; unchecked-all shows everything.
 
 ## Changes since previous snapshot
 

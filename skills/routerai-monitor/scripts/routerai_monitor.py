@@ -1517,17 +1517,12 @@ def cmd_report(args):
     # Charts pointer
     out.append("## Charts")
     out.append("")
-    out.append("- `charts.html` \u2014 interactive preset charts plus an **Elo vs price "
-               "scatter** of the matrix picks (text-board points filled, webdev hollow, "
-               "Pareto frontier over text-board points only).")
-    if presets:
-        out.append("- Hover a point for its model; click a point to pin or unpin the name; "
-                   "click a legend entry to hide or show that model.")
-        for preset in sorted(presets, key=lambda p: p.name):
-            out.append("- `chart_%s.svg` \u2014 static sum-price twin of `%s`."
-                       % (chart_slug(preset.name), preset.name))
-    else:
-        out.append("- no presets configured, so no per-preset SVG twin.")
+    out.append("- `charts.html` \u2014 the only chart artifact: interactive preset charts "
+               "plus two Elo-vs-price scatter panels (matrix picks; matrix picks + the "
+               "`## Alternatives` models). Text-board points filled, webdev hollow, the "
+               "dashed frontier computed over matrix picks only.")
+    out.append("- A shared fast/medium/heavy filter grays out non-selected tiers on both "
+               "scatter panels without removing any dot; unchecked-all shows everything.")
     out.append("")
 
     # Changes
@@ -1740,163 +1735,10 @@ def vendor_style(cfg, vendor):
     return dash.strip(), marker.strip()
 
 
-def marker_svg(marker, x, y, color, r=3.2):
-    if marker == "square":
-        return ('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>'
-                % (x - r, y - r, 2 * r, 2 * r, color))
-    if marker == "triangle":
-        return ('<polygon points="%.1f,%.1f %.1f,%.1f %.1f,%.1f" fill="%s"/>'
-                % (x, y - r * 1.15, x - r * 1.14, y + r * 0.86,
-                   x + r * 1.14, y + r * 0.86, color))
-    if marker == "diamond":
-        return ('<polygon points="%.1f,%.1f %.1f,%.1f %.1f,%.1f %.1f,%.1f" fill="%s"/>'
-                % (x, y - r * 1.3, x + r * 1.3, y, x, y + r * 1.3, x - r * 1.3, y, color))
-    return '<circle cx="%.1f" cy="%.1f" r="3.2" fill="%s"/>' % (x, y, color)
-
-
-def nice_step(raw):
-    if raw <= 0:
-        return 1.0
-    exp = math.floor(math.log10(raw))
-    frac = raw / (10 ** exp)
-    for nf in (1, 2, 5, 10):
-        if frac <= nf:
-            return nf * (10 ** exp)
-    return 10 * (10 ** exp)
-
-
 def fmt_num(v):
     if abs(v - round(v)) < 1e-9:
         return "%d" % int(round(v))
     return ("%.2f" % v).rstrip("0").rstrip(".")
-
-
-def render_chart_svg(cfg, title, lines, days, warned=None):
-    """One static sum-price chart. `lines` are (label, vendor, points) tuples."""
-    W = 960
-    left, right = 90, 40
-    top = 70
-    bottom_plot = 360
-    plot_w = W - left - right
-    plot_h = bottom_plot - top
-
-    if warned is None:
-        warned = set()
-    prepared = []
-    for label, vendor, points in lines:
-        if not points:
-            continue
-        dash, marker = vendor_style(cfg, vendor)
-        prepared.append((label, vendor, points, vendor_color(cfg, vendor, warned), dash, marker))
-
-    ymax = 0.0
-    for _l, _v, points, _c, _d, _m in prepared:
-        for _day, val in points:
-            if val > ymax:
-                ymax = val
-    if ymax <= 0:
-        ymax = 1.0
-    ticks = 4
-    step = nice_step(ymax / ticks)
-    top_val = step * ticks
-    while top_val < ymax * 0.999:
-        step = nice_step(step * 1.5)
-        top_val = step * ticks
-
-    def ypos(v):
-        return top + plot_h * (1.0 - (v / top_val))
-
-    if len(days) == 1:
-        xs = [left + plot_w / 2.0]
-    else:
-        xs = [left + plot_w * (i / (len(days) - 1.0)) for i in range(len(days))]
-    xmap = dict(zip(days, xs))
-
-    legend_rows = int(math.ceil(len(prepared) / 3.0)) if prepared else 0
-    legend_top = bottom_plot + 60
-    H = int(legend_top + legend_rows * 16 + 40)
-
-    p = []
-    p.append('<?xml version="1.0" encoding="UTF-8"?>')
-    p.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
-             'viewBox="0 0 %d %d" font-family="Segoe UI, Arial, sans-serif">' % (W, H, W, H))
-    p.append('<rect x="0" y="0" width="%d" height="%d" fill="#ffffff"/>' % (W, H))
-    p.append('<text x="%d" y="34" font-size="20" font-weight="bold" fill="#222">%s</text>'
-             % (left, saxutils.escape(title)))
-
-    for i in range(ticks + 1):
-        val = step * i
-        y = ypos(val)
-        p.append('<line x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke="#e0e0e0" stroke-width="1"/>'
-                 % (left, y, left + plot_w, y))
-        p.append('<text x="%d" y="%.1f" font-size="11" fill="#555" text-anchor="end">%s</text>'
-                 % (left - 8, y + 4, fmt_num(val)))
-
-    p.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#333" stroke-width="1"/>'
-             % (left, top, left, top + plot_h))
-    p.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#333" stroke-width="1"/>'
-             % (left, top + plot_h, left + plot_w, top + plot_h))
-
-    if len(days) == 1:
-        tick_days = [days[0]]
-    else:
-        max_ticks = min(len(days), 10)
-        idxs = sorted(set(round(i * (len(days) - 1) / (max_ticks - 1)) for i in range(max_ticks)))
-        tick_days = [days[i] for i in idxs]
-    for d in tick_days:
-        x = xmap[d]
-        p.append('<line x1="%.1f" y1="%d" x2="%.1f" y2="%d" stroke="#333" stroke-width="1"/>'
-                 % (x, top + plot_h, x, top + plot_h + 5))
-        p.append('<text x="%.1f" y="%d" font-size="10" fill="#333" text-anchor="middle">%s</text>'
-                 % (x, top + plot_h + 18, d))
-
-    p.append('<text x="20" y="%d" font-size="12" fill="#555" '
-             'transform="rotate(-90 20 %d)">RUB per 1M tokens (prompt + completion)</text>'
-             % (top + plot_h // 2, top + plot_h // 2))
-    p.append('<text x="%.1f" y="%d" font-size="12" fill="#555" text-anchor="middle">Date</text>'
-             % (left + plot_w / 2.0, bottom_plot + 38))
-
-    label_points = len(days) <= 12
-    for _label, _vendor, points, color, dash, marker in prepared:
-        coords = [(xmap[d], ypos(val), val) for d, val in points]
-        if len(coords) >= 2:
-            poly = " ".join("%.1f,%.1f" % (x, y) for x, y, _ in coords)
-            dash_attr = '' if dash == DEFAULT_DASH else ' stroke-dasharray="%s"' % dash
-            p.append('<polyline fill="none" stroke="%s" stroke-width="1.8"%s points="%s"/>'
-                     % (color, dash_attr, poly))
-        for x, y, val in coords:
-            p.append(marker_svg(marker, x, y, color))
-            if label_points:
-                p.append('<text x="%.1f" y="%.1f" font-size="9" fill="%s">%.1f</text>'
-                         % (x + 5, y - 5, color, val))
-
-    if len(days) == 1:
-        bx, by, bw, bh = left + 20, top + 12, 320, 30
-        p.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#ffcc00" '
-                 'stroke="#b8860b" stroke-width="1"/>' % (bx, by, bw, bh))
-        p.append('<text x="%d" y="%d" font-size="13" font-weight="bold" fill="#5a3e00">'
-                 'Only 1 snapshot day \u2014 not a trend.</text>' % (bx + 10, by + 20))
-
-    p.append('<text x="%d" y="%d" font-size="12" font-weight="bold" fill="#222">Legend</text>'
-             % (left, bottom_plot + 30))
-    cols = 3
-    col_w = plot_w / float(cols)
-    for i, (_label, _vendor, _points, color, dash, marker) in enumerate(prepared):
-        col = i % cols
-        row = i // cols
-        lx = left + col * col_w
-        ly = legend_top + row * 16
-        cy = ly - 3.5
-        txt = _label if len(_label) <= 40 else _label[:39] + "\u2026"
-        dash_attr = '' if dash == DEFAULT_DASH else ' stroke-dasharray="%s"' % dash
-        p.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" '
-                 'stroke-width="1.8"%s/>' % (lx, cy, lx + 22, cy, color, dash_attr))
-        p.append(marker_svg(marker, lx + 11, cy, color))
-        p.append('<text x="%.1f" y="%.1f" font-size="10" fill="%s">%s</text>'
-                 % (lx + 28, ly, color, saxutils.escape(txt)))
-
-    p.append("</svg>")
-    return "\n".join(p) + "\n"
 
 
 def chart_slug(name):
@@ -1946,6 +1788,7 @@ def scatter_points(cfg, cell, cellinfo, latest_sums, meta):
             "rank": int(info["rank"]),
             "board": info.get("board", "text"),
             "color": vendor_color(cfg, vendor),
+            "kind": "pick",
         })
     points.sort(key=lambda p: (tier_rank.get(p["tier"], 99),
                                vendor_rank.get(p["vendor"], 99),
@@ -1953,11 +1796,50 @@ def scatter_points(cfg, cell, cellinfo, latest_sums, meta):
     return points
 
 
-def chart_payload(cfg, day, days, presets, series, meta, scatter=None):
-    data = {"day": day, "presets": [], "scatter": scatter or [],
+def alternative_points(cfg, cell, cellinfo):
+    """Same-tier under-cap models that lost a cell: the report's `alts` lists.
+
+    `alts` carry no tier/vendor of their own; both come from the `(tier, vendor)`
+    cell key. Sorted by (tier, vendor, model) so the payload is deterministic.
+    """
+    tier_rank = {t: i for i, t in enumerate(cfg["tier_order"])}
+    vendor_rank = {v: i for i, v in enumerate(cfg["display_vendor_order"])}
+    points = []
+    for key in cell:
+        tier, vendor = key
+        info = cellinfo.get(key) or {}
+        for alt in info.get("alts", []):
+            points.append({
+                "vendor": vendor,
+                "tier": tier,
+                "model": short_name(alt["name"]),
+                "sum": round(float(alt["sum"]), 2),
+                "rating": round(float(alt["rating"]), 3),
+                "rank": int(alt["rank"]),
+                "board": alt.get("board", "text"),
+                "color": vendor_color(cfg, vendor),
+                "kind": "alt",
+            })
+    points.sort(key=lambda p: (tier_rank.get(p["tier"], 99),
+                               vendor_rank.get(p["vendor"], 99),
+                               p["model"]))
+    return points
+
+
+def combined_points(picks, alts):
+    """Picks then alternatives, each group already deterministic."""
+    return list(picks) + list(alts)
+
+
+def chart_payload(cfg, day, days, presets, series, meta, scatter=None, alts=None):
+    picks = scatter or []
+    alternatives = alts or []
+    data = {"day": day, "presets": [], "scatter": picks,
+            "scatter_alts": alternatives,
+            "combined": combined_points(picks, alternatives),
             "scatter_vendors": [], "axis_max": chart_axis_max(cfg)}
     seen = []
-    for point in data["scatter"]:
+    for point in data["combined"]:
         if point["vendor"] not in seen:
             seen.append(point["vendor"])
     data["scatter_vendors"] = [{"vendor": v, "color": vendor_color(cfg, v)}
@@ -1997,6 +1879,9 @@ h2{font-size:16px;margin:2px 0 6px}
 .tip{position:absolute;pointer-events:none;background:#222;color:#fff;font-size:11px;padding:3px 6px;border-radius:4px;white-space:nowrap;transform:translate(-50%,-130%);display:none;z-index:5}
 .tip.on{display:block}
 .banner{background:#ffcc00;border:1px solid #b8860b;color:#5a3e00;font-weight:bold;font-size:12px;padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:6px}
+.tierfilter{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 8px;font-size:12px;color:#333}
+.tierfilter-label{font-weight:bold}
+.tierfilter label{display:flex;align-items:center;gap:4px;cursor:pointer}
 svg{max-width:100%;height:auto;display:block}
 </style></head><body>
 <h1>RouterAI preset price charts &mdash; __DAY__</h1>
@@ -2155,19 +2040,36 @@ __SECTIONS__
     });
   }
 
-  function drawScatter(){
-    var pts = DATA.scatter || [];
-    var host = document.getElementById('host-scatter');
-    var tip = document.getElementById('tip-scatter');
-    if (!host || !pts.length) { return; }
+  var TIERS = ['fast', 'medium', 'heavy'];
+  var tierOn = {fast: true, medium: true, heavy: true};
+  var GRAY = '#b3b3b3';
+
+  function allTiersOff(){
+    for (var i = 0; i < TIERS.length; i++) { if (tierOn[TIERS[i]]) { return false; } }
+    return true;
+  }
+  // None checked == everything coloured; otherwise a tier is greyed, never removed.
+  function dotColor(p){
+    return allTiersOff() || tierOn[p.tier] ? p.color : GRAY;
+  }
+
+  function drawScatterPanel(hostId, tipId, pts, title, ylabel){
+    var host = document.getElementById(hostId);
+    var tip = document.getElementById(tipId);
+    if (!host) { return; }
+    var old = host.querySelector('svg');
+    if (old) { host.removeChild(old); }
+    tip.className = 'tip';
+    if (!pts.length) { return; }
     var W = 960, H = 470, L = 78, R = 150, T = 54, B = 96;
     var pw = W - L - R, ph = H - T - B;
-    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Elo vs price'});
+    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': title});
     svg.appendChild(svgEl('rect', {x: 0, y: 0, width: W, height: H, fill: '#ffffff'}));
     var ttl = svgEl('text', {x: L, y: 30, 'font-size': 18, 'font-weight': 'bold', fill: '#222'});
-    ttl.textContent = 'Matrix picks - Elo vs sum price';
+    ttl.textContent = title;
     svg.appendChild(ttl);
 
+    // Elo window autoscaled to THIS panel's own dots.
     var rmin = Infinity, rmax = -Infinity;
     pts.forEach(function(p){ if (p.rating < rmin) { rmin = p.rating; } if (p.rating > rmax) { rmax = p.rating; } });
     rmin = Math.floor(rmin / 10) * 10 - 10;
@@ -2198,14 +2100,14 @@ __SECTIONS__
     xt.textContent = 'Sum RUB per 1M tokens (prompt + completion)';
     svg.appendChild(xt);
     var yt = svgEl('text', {x: 20, y: T + ph / 2, 'font-size': 12, fill: '#555', transform: 'rotate(-90 20 ' + (T + ph / 2) + ')', 'text-anchor': 'middle'});
-    yt.textContent = 'Elo (Arena)';
+    yt.textContent = ylabel;
     svg.appendChild(yt);
 
-    // Pareto frontier over TEXT-board points only: cheaper AND higher-rated unattainable.
-    var text = pts.filter(function(p){ return p.board === 'text'; });
+    // Pareto frontier over PICKS on the TEXT board only; alternatives never join it.
+    var picksText = pts.filter(function(p){ return p.kind === 'pick' && p.board === 'text'; });
     var front = [];
-    text.forEach(function(p){
-      var dominated = text.some(function(q){
+    picksText.forEach(function(p){
+      var dominated = picksText.some(function(q){
         return q !== p && q.sum <= p.sum && q.rating >= p.rating && (q.sum < p.sum || q.rating > p.rating);
       });
       if (!dominated) { front.push(p); }
@@ -2218,26 +2120,27 @@ __SECTIONS__
 
     pts.forEach(function(p){
       var x = X(p.sum), y = Y(p.rating);
-      var shapes = [];
+      var thin = p.kind === 'alt';
+      var r = thin ? 3.2 : 5;
+      var col = dotColor(p);
+      var el;
       if (p.board === 'text') {
-        var c = svgEl('circle', {cx: x, cy: y, r: 5, fill: p.color, stroke: p.color});
-        shapes.push(c);
+        el = svgEl('circle', {cx: x, cy: y, r: r, fill: col, stroke: col});
       } else {
-        var c2 = svgEl('circle', {cx: x, cy: y, r: 5, fill: '#ffffff', stroke: p.color, 'stroke-width': 1.6, 'stroke-dasharray': '3 2'});
-        shapes.push(c2);
+        el = svgEl('circle', {cx: x, cy: y, r: r, fill: '#ffffff', stroke: col,
+                              'stroke-width': thin ? 1.2 : 1.6, 'stroke-dasharray': '3 2'});
       }
-      shapes.forEach(function(el){
-        el.addEventListener('mouseenter', function(){
-          tip.textContent = p.vendor + ' / ' + p.tier + ' - ' + p.model + ' - ' + fmt(p.sum) + ' RUB - Elo ' + p.rating + ' - #' + p.rank + ' - ' + p.board;
-          var box = host.getBoundingClientRect();
-          tip.style.left = (x / W * box.width) + 'px';
-          tip.style.top = (y / H * box.height) + 'px';
-          tip.className = 'tip on';
-        });
-        el.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
-        svg.appendChild(el);
+      if (col === GRAY) { el.setAttribute('opacity', '0.85'); }
+      el.addEventListener('mouseenter', function(){
+        tip.textContent = p.vendor + ' / ' + p.tier + ' - ' + p.model + ' - ' + fmt(p.sum) + ' RUB - Elo ' + p.rating + ' - #' + p.rank + ' - ' + p.board + (thin ? ' - alternative' : '');
+        var box = host.getBoundingClientRect();
+        tip.style.left = (x / W * box.width) + 'px';
+        tip.style.top = (y / H * box.height) + 'px';
+        tip.className = 'tip on';
       });
-      var lab = svgEl('text', {x: x + 8, y: y + 3, 'font-size': 9, fill: '#333'});
+      el.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
+      svg.appendChild(el);
+      var lab = svgEl('text', {x: x + (thin ? 6 : 8), y: y + 3, 'font-size': thin ? 8 : 9, fill: '#333'});
       lab.textContent = p.model + ' #' + p.rank;
       svg.appendChild(lab);
     });
@@ -2256,8 +2159,31 @@ __SECTIONS__
     host.appendChild(svg);
   }
 
+  function renderScatterPanels(){
+    var EM = String.fromCharCode(8212);
+    drawScatterPanel('host-scatter', 'tip-scatter', DATA.scatter || [],
+      'Matrix picks ' + EM + ' Elo vs sum price', 'Elo (Arena)');
+    drawScatterPanel('host-combined', 'tip-combined', DATA.combined || [],
+      'Elo vs price ' + EM + ' matrix picks + alternatives', 'Elo (Arena)');
+  }
+
+  function bindTierFilter(){
+    var box = document.getElementById('tier-filter-controls');
+    if (!box) { return; }
+    var inputs = box.querySelectorAll('input[data-tier]');
+    for (var i = 0; i < inputs.length; i++) {
+      (function(input){
+        input.addEventListener('change', function(){
+          tierOn[input.getAttribute('data-tier')] = input.checked;
+          renderScatterPanels();
+        });
+      })(inputs[i]);
+    }
+  }
+
   DATA.presets.forEach(function(spec, idx){ draw(idx); });
-  drawScatter();
+  bindTierFilter();
+  renderScatterPanels();
 })();
 </script>
 </body></html>
@@ -2316,6 +2242,7 @@ def cmd_chart(args):
     cell, _source, _unresolved, _over = apply_overrides(
         cfg, cell, _source, selection, resolver)
     scatter = scatter_points(cfg, cell, cellinfo, latest_sums, meta)
+    alts = alternative_points(cfg, cell, cellinfo)
 
     outdir = REPORTS_DIR / day
     outdir.mkdir(parents=True, exist_ok=True)
@@ -2323,21 +2250,34 @@ def cmd_chart(args):
         stale = outdir / legacy
         if stale.exists():
             stale.unlink()
+    # `charts.html` is the only chart artefact; drop the old static SVG twins
+    # from this day (other days keep theirs untouched).
+    for twin in sorted(outdir.glob("chart_*.svg")):
+        twin.unlink()
 
-    written = []
-    for preset in sorted(presets, key=lambda p: p.name):
-        lines = preset_series(cfg, preset, series, meta, days)
-        svg = render_chart_svg(cfg, "%s \u2014 sum price" % preset.name, lines, days)
-        fname = "chart_%s.svg" % chart_slug(preset.name)
-        write_text_lf(outdir / fname, svg)
-        written.append(fname)
-
-    data = chart_payload(cfg, day, days, presets, series, meta, scatter)
+    data = chart_payload(cfg, day, days, presets, series, meta, scatter, alts)
     sections = []
     sections.append('<section id="scatter">')
     sections.append('<h2>Elo vs price &mdash; matrix picks</h2>')
+    sections.append('<div class="tierfilter" id="tier-filter-controls">'
+                    '<span class="tierfilter-label">Tier filter (grays out, never removes):</span>'
+                    '<label><input type="checkbox" data-tier="fast" checked> fast</label>'
+                    '<label><input type="checkbox" data-tier="medium" checked> medium</label>'
+                    '<label><input type="checkbox" data-tier="heavy" checked> heavy</label>'
+                    '</div>')
     sections.append('<div class="host" id="host-scatter"><div class="tip" id="tip-scatter"></div></div>')
-    sections.append('<p class="sub">Ceiling %s RUB (prompt+completion). Hollow points = webdev board (different scale, excluded from frontier).</p>' % fmt_money(chart_axis_max(cfg)))
+    sections.append('<p class="sub">Ceiling %s RUB (prompt+completion). Hollow points = webdev board (different scale, excluded from frontier). The tier filter above grays out non-selected tiers on both scatter charts.</p>' % fmt_money(chart_axis_max(cfg)))
+    sections.append('</section>')
+    sections.append('<section id="combined">')
+    sections.append('<h2>Elo vs price &mdash; matrix picks + alternatives</h2>')
+    sections.append('<div class="host" id="host-combined"><div class="tip" id="tip-combined"></div></div>')
+    if alts:
+        sections.append('<p class="sub">Small solid dots are the same-tier under-cap alternatives '
+                        'from <code>## Alternatives</code>; picks keep their size. The dashed '
+                        'frontier is computed over picks only. The shared tier filter grays out '
+                        'non-selected tiers.</p>')
+    else:
+        sections.append('<p class="sub">no alternatives recorded for this day</p>')
     sections.append('</section>')
     for idx, preset in enumerate(sorted(presets, key=lambda p: p.name)):
         sections.append('<section id="%s">' % chart_slug(preset.name))
@@ -2346,11 +2286,11 @@ def cmd_chart(args):
         sections.append('<div class="host" id="host-%d"><div class="tip" id="tip-%d"></div></div>' % (idx, idx))
         sections.append('</section>')
     write_text_lf(outdir / "charts.html", render_charts_html(cfg, data, sections))
-    written.append("charts.html")
 
     con.close()
     print("charts written: %s" % outdir)
-    print("  " + ", ".join(written))
+    print("  charts.html (%d picks + %d alternatives)"
+          % (len(scatter), len(alts)))
     return 0
 
 
@@ -3108,7 +3048,7 @@ def build_parser():
     rp = sub.add_parser("report", help="write reports/<day>/report.md and the overrides file")
     rp.set_defaults(func=cmd_report)
 
-    cp = sub.add_parser("chart", help="write per-preset SVG twins and the interactive charts.html")
+    cp = sub.add_parser("chart", help="write the interactive charts.html (the only chart artifact)")
     cp.set_defaults(func=cmd_chart)
 
     ip = sub.add_parser("import", help="import historical CSV points")

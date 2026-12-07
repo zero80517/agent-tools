@@ -2,6 +2,21 @@
 
 This project uses [Semantic Versioning](https://semver.org/). The current version is also in [VERSION](VERSION).
 
+## 0.3.4 - 2026-12-07
+
+### Changed
+
+- **`routerai-monitor` charts are HTML-only**: `chart` no longer writes static `chart_<preset>.svg` twins. `charts.html` is the sole chart artifact — it already drew every preset client-side, so the SVGs were a second renderer nothing consumed. A rewritten day now drops its stale `chart_*.svg` files (and the legacy `chart_small/medium/large/ultra.svg`); other days keep theirs untouched, and `render_chart_svg` is gone
+- **`routerai-monitor` tier filter**: fast/medium/heavy checkboxes (all on by default) above both scatter charts gray out non-selected tiers instead of removing them; shape and size still encode board and pick-vs-alternative, and zero-checked means everything coloured
+- **`routerai-monitor` combined chart**: a second panel, **"Elo vs price — matrix picks + alternatives"**, follows the matrix scatter and plots the picks plus the same-tier under-cap models from the report's `## Alternatives` (`fill_matrix` `alts`), never the wider catalogue. Alternatives are smaller solid vendor-coloured dots labelled `model #rank`; the dashed Pareto frontier is still computed over picks only, the Elo window autoscales per panel, and a day with no alternatives renders the picks with a one-line note
+- **`routerai-monitor` charts section in `report.md`** now points at `charts.html` alone and describes the tier filter and the combined panel, instead of linking `chart_<preset>.svg` files that are no longer written
+- **`routerai-monitor` docs**: `SKILL.md`, `references/tool-contract.md` and `references/tiers.md` describe the single-artifact charts, the tier filter and the combined panel
+
+### Added
+
+- **`routerai-monitor` ADR** `docs/adr/0001-charts-html-only-and-picks-plus-alternatives.md` records the HTML-only chart decision and the picks-plus-alternatives scope with a picks-only frontier
+- **`routerai-monitor` GLOSSARY.md** distinguishes a matrix pick, a candidate, an alternative and an over-budget model
+
 ## 0.3.3 - 2026-12-07
 
 ### Changed

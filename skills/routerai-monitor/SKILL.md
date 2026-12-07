@@ -64,9 +64,10 @@ python scripts/routerai_monitor.py apply <preset>
   per-dimension matrices any more. Exits **0** normally, **1** when a selected model's
   price changed since the previous snapshot (by design), **2** when the DB has no
   snapshots. Over-budget presets are warned about, never refused.
-- `chart` — write `charts.html` (interactive) plus a static `chart_<preset>.svg` twin
-  for every complete preset into `reports/<day>/`. `charts.html` also carries the
-  Elo-vs-price scatter of the matrix picks. Legacy per-tier charts are deleted on
+- `chart` — write the one self-contained `charts.html` into `reports/<day>/`: the
+  per-preset price panels plus two Elo-vs-price scatter panels (matrix picks; matrix
+  picks + the `## Alternatives` models). No standalone SVG file is written. Legacy
+  per-tier charts and any stale `chart_*.svg` twins in that day are deleted on
   rewrite. Exits **0**.
 - `import <csv>` — append historical points (`day,model_id,dim,value_rub_per_1m`).
   Rejects unknown dims; prints what it inserted / skipped.
@@ -166,15 +167,26 @@ python scripts/routerai_monitor.py apply <preset>
 
 ## Charts
 
-- Price charts are **per preset**, not per tier: `charts.html` (interactive) plus a
-  static twin `chart_<preset-slug>.svg`.
-- `charts.html` opens with an **Elo-vs-price scatter of the matrix picks only**:
-  x = sum RUB, linear over the maximum effective ceiling (1000 ₽ with the shipped
-  config) with 100-₽ gridlines; y = Elo. Points are filled for the
+- `charts.html` is the **only** chart artifact — self-contained, nothing external
+  consumes a separate SVG, so none is written.
+- Price panels are **per preset**, not per tier.
+- Above them sits a **shared tier filter** (fast / medium / heavy checkboxes, all on by
+  default). It drives both scatter panels: a non-selected tier's dots are **grayed
+  out**, never removed, with shape/size still telling board and pick-vs-alternative
+  apart. Zero checked means everything coloured, same as all checked.
+- First scatter panel — **Elo vs price, matrix picks only**: x = sum RUB, linear over
+  the maximum effective ceiling (1000 ₽ with the shipped config) with 100-₽
+  gridlines; y = Elo, autoscaled to the panel's own dots. Points are filled for the
   `text` board and hollow/dashed for `webdev`. The Pareto frontier is computed over
-  `text`-board points only (webdev is a different scale). The tooltip shows vendor,
-  tier, model, sum, Elo, rank and board. Points are sorted by (tier, vendor), so the
-  chart is deterministic.
+  picks on the `text` board only (webdev is a different scale). Points are sorted by
+  (tier, vendor), so the chart is deterministic.
+- Second scatter panel, immediately after it — **"Elo vs price — matrix picks +
+  alternatives"**: the same picks plus every same-tier under-cap model listed under
+  the report's `## Alternatives` (`fill_matrix` `alts`); nothing else from the wider
+  catalogue is plotted. Alternatives are smaller solid dots in their vendor's colour,
+  every dot is labelled `model #rank`, and the frontier is still computed over picks
+  only. Its Elo window is autoscaled independently. With no alternatives recorded the
+  panel still renders the picks and prints `no alternatives recorded for this day`.
 - `charts.html` is vanilla JS with the data inlined as JSON in a
   `<script type="application/json">` block. No CDN, no network, and it never embeds a
   `<?xml?>` declaration.
@@ -285,7 +297,7 @@ data/prices.db             SQLite: snapshot, price, nontoken, alias_map, reprice
 data/arena_scores.csv      frozen LMArena snapshot (text + webdev boards)
 data/arena_aliases.csv     arena_name -> catalogue_id renames
 reports/<day>/report.md
-reports/<day>/chart_<preset>.svg, charts.html
+reports/<day>/charts.html
 opencode-model-router.overrides.jsonc   skill root
 ```
 
@@ -299,7 +311,7 @@ archives. To drop specific imported rows, `DELETE` them and then `VACUUM` (see
 ## Determinism
 
 Re-running `report` and `chart` against an unchanged DB produces byte-identical
-`report.md`, `charts.html`, `chart_*.svg`, and overrides file. This relies on sorted
+`report.md`, `charts.html`, and overrides file. This relies on sorted
 iteration, fixed 2-decimal formatting with `Decimal` `ROUND_HALF_UP`, no wall-clock in
 report/chart/overrides text (only the raw archive filename carries a timestamp), and
 dates derived from the data only. Keep it that way when editing.

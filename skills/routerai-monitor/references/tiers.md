@@ -125,16 +125,19 @@ vs the previous snapshot day.
 
 ## Charts
 
-`chart` writes one **sum-only** static chart per preset (`chart_<preset-slug>.svg`)
-plus `charts.html`. Each preset chart plots sum price in ₽ per 1M tokens (Y) against
-the snapshot days (X), with one polyline + markers per vendor in that preset's tiers.
-Above the preset charts, `charts.html` carries an **Elo-vs-price scatter of the matrix
-picks only**: x = sum RUB, linear over the maximum effective ceiling (1000 ₽ with the
-shipped config) with 100-₽ gridlines, y = Elo; filled points =
-text board, hollow/dashed = webdev; the Pareto frontier uses text-board points only;
-the tooltip shows vendor, tier, model, sum, Elo, rank and board. Legacy per-tier charts
-(`chart_small.svg`, `chart_medium.svg`, `chart_large.svg`, `chart_ultra.svg`) are
-deleted on rewrite.
+`chart` writes the single self-contained `charts.html` — no standalone SVG per preset
+any more. Each preset panel plots sum price in ₽ per 1M tokens (Y) against the snapshot
+days (X), with one polyline + markers per vendor in that preset's tiers. Above the
+preset panels, `charts.html` carries two Elo-vs-price scatter panels and a shared
+fast/medium/heavy filter that grays out non-selected tiers without removing them. The
+first panel is **matrix picks only**; the second, **"Elo vs price — matrix picks +
+alternatives"**, adds the same-tier under-cap models from `## Alternatives` as smaller
+solid dots, with the Pareto frontier still computed over picks only. Axes: x = sum RUB,
+linear over the maximum effective ceiling (1000 ₽ with the shipped config) with 100-₽
+gridlines, y = Elo autoscaled per panel; filled points = text board, hollow/dashed =
+webdev; the tooltip shows vendor, tier, model, sum, Elo, rank and board. Legacy per-tier
+charts (`chart_small.svg`, `chart_medium.svg`, `chart_large.svg`, `chart_ultra.svg`) and
+stale `chart_*.svg` twins are deleted when that day is rewritten.
 
 ## Unpicked models
 

@@ -9,7 +9,7 @@ folder.
 | --- | --- | --- |
 | `snapshot` | Store every chat model (one row per day, model, dim); archive the raw payload; compute matrix + presets. | 0 ok; non-zero on fetch/parse failure. |
 | `report` | Write + print `reports/<day>/report.md`; write the overrides file at the skill root. | 0 = no **selected** model's sum changed; 1 = at least one selected model's sum changed (**by design**); 2 = no snapshots in DB. Over-budget presets are warnings, never a refusal, so there is no 3. |
-| `chart` | Write `charts.html` (preset charts plus the Elo-vs-price scatter of matrix picks) + one `chart_<preset>.svg` per complete preset into `reports/<day>/`; delete legacy per-tier charts. | 0 ok; 2 = no snapshots in DB. |
+| `chart` | Write the single self-contained `charts.html` into `reports/<day>/` (preset charts plus two Elo-vs-price scatter panels: matrix picks, and matrix picks + the `## Alternatives` models); delete legacy per-tier charts and any stale `chart_*.svg` twins in that day. | 0 ok; 2 = no snapshots in DB. |
 | `import <csv>` | Append historical points (`day,model_id,dim,value_rub_per_1m`). | 0 ok; 2 = file missing. |
 | `endpoints <model_id>` | Print per-provider `pricing` / `variable_pricings`. Read-only, no DB write. | 0 ok; 2 = fetch/HTTP error. |
 | `tiers` | Print the matrix and each cell's source. **DB-only.** | 0 ok; 2 = no snapshots. |
@@ -63,8 +63,9 @@ library. Run it with `python -m unittest discover -s scripts -p "test_apply.py"`
    sorted by vendor then id; `None — …` when every under-cap model is ranked.
 8. `## Notes` — picks that are not the top scorer (`⚠ Alt:`), and every cell that fell
    back to the `webdev` board.
-9. `## Charts` — `charts.html` (preset charts + Elo-vs-price scatter) plus one
-   `chart_<preset>.svg` line per preset.
+9. `## Charts` — points at the single `charts.html` artifact (preset charts plus the
+   two Elo-vs-price scatter panels) and at the shared fast/medium/heavy tier filter.
+   No per-preset SVG line.
 10. `## Changes since previous snapshot` — new / removed **selected** models and price
     changes, all restricted to the selected set.
 11. `## Intraday reprices (same day)` — `model | dim | old ₽ | new ₽ | detected (UTC)`,
@@ -265,16 +266,30 @@ provider families it does not recognise:
 
 ## Charts
 
-- Charts are **per preset**. `cmd_chart` writes `charts.html` and, for every complete
-  preset, a static `chart_<slug>.svg` twin (`chart_slug()` lowercases and collapses
-  non-`[a-z0-9-]` to `-`). `chart` exits 0.
-- `charts.html` opens with an **Elo-vs-price scatter of the matrix picks only**:
-  `scatter_points()` emits one point per filled cell (vendor, tier, short model, sum,
-  Elo/rating, rank, board, colour), sorted by `(tier_rank, vendor_rank, model)` so it is
-  deterministic. x = sum RUB, linear over the maximum effective ceiling (1000 ₽ with the
-  shipped config) with 100-₽ gridlines; y = Elo. Text-board
-  points are filled, webdev points hollow/dashed; the Pareto frontier is computed over
-  text-board points only. The tooltip shows vendor, tier, model, sum, Elo, rank, board.
+- `charts.html` is the **only** chart artifact. `cmd_chart` writes nothing else; it
+  deletes `LEGACY_CHARTS` and any remaining `chart_*.svg` in that day's directory, so a
+  regenerated day matches the rule. Other days keep their old SVGs untouched. `chart`
+  exits 0. Container ids inside the HTML still reuse `chart_slug()` (`[a-z0-9-]`).
+- One shared **tier filter** (fast/medium/heavy checkboxes, all on by default) sits above
+  the first scatter panel and drives both panels: a non-selected tier is drawn gray,
+  never removed; none checked == everything coloured.
+- First panel — **Elo vs price, matrix picks only**: `scatter_points()` emits one point
+  per filled cell (vendor, tier, short model, sum, Elo/rating, rank, board, colour,
+  `kind: "pick"`), sorted by `(tier_rank, vendor_rank, model)` so it is deterministic.
+  x = sum RUB, linear over the maximum effective ceiling (1000 ₽ with the shipped
+  config) with 100-₽ gridlines; y = Elo, autoscaled per panel. Text-board points are
+  filled, webdev points hollow/dashed; the Pareto frontier is computed over picks on the
+  text board only. The tooltip shows vendor, tier, model, sum, Elo, rank, board.
+- Second panel — **"Elo vs price — matrix picks + alternatives"**: the picks plus
+  `alternative_points()`, which flattens each cell's `info["alts"]` (the same list the
+  report prints under `## Alternatives`), attaching tier and vendor from the
+  `(tier, vendor)` key and marking `kind: "alt"`. No wider-catalogue lookup, and
+  over-budget models are absent because `alts` never contains them. Alternatives are
+  smaller solid dots in the vendor colour, every dot is labelled `model #rank`, and the
+  frontier is computed over picks only. `chart_payload()` exposes `scatter` (picks,
+  shape unchanged), `scatter_alts`, and `combined` (picks then alts). With no
+  alternatives the panel still renders the picks and prints
+  `no alternatives recorded for this day`.
 - `LEGACY_CHARTS = [chart_small.svg, chart_medium.svg, chart_large.svg,
   chart_ultra.svg]` are deleted on every chart rewrite.
 - `charts.html`: vanilla JS, no CDN, no network. The data is inlined as JSON in
@@ -373,8 +388,8 @@ Output depends only on stored data, never on wall-clock or randomness:
 - All iteration is over sorted keys and fixed tier/vendor orders.
 - Money is fixed to 2 dp (`Decimal` `ROUND_HALF_UP`, applied once to the raw per-token
   price).
-- No wall-clock or random id appears in `report.md`, `charts.html`, the `chart_*.svg`
-  files, or the overrides text. The only timestamp in any artefact is the raw archive
+- No wall-clock or random id appears in `report.md`, `charts.html`, or the overrides
+  text. The only timestamp in any artefact is the raw archive
   filename (`data/raw/<ts>.json`).
 - SVG x positions derive from the sorted snapshot `day` list.
 - Re-running `snapshot` the same day overwrites (DELETE-then-INSERT keyed by day), so
@@ -382,7 +397,7 @@ Output depends only on stored data, never on wall-clock or randomness:
   second archive (`archive: unchanged since <ts>, not re-written`); an intraday price
   change writes a new archive, since that change is real history.
 - Rerunning `report` and `chart` against an unchanged DB produces **byte-identical**
-  `report.md`, `charts.html`, `chart_*.svg`, and the overrides file.
+  `report.md`, `charts.html`, and the overrides file.
 
 ## Extending the vendor list
 
