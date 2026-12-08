@@ -15,15 +15,29 @@ Two consequences drive this whole skill:
 
 ## Step 1: Find the window you want
 
-On Windows, call the script by path. It is a sibling of this SKILL.md, so `$HOME` works in bash:
+On Windows, call the script from this skill's own folder — the same folder that holds this SKILL.md:
 
 ```bash
-python "$HOME/.config/opencode/skills/vscode-mcp/vscode-workspace.py"           # table: path, extension version, vscode version, pipe
-python "$HOME/.config/opencode/skills/vscode-mcp/vscode-workspace.py" --path    # one path per line, made for copy-paste
-python "$HOME/.config/opencode/skills/vscode-mcp/vscode-workspace.py" --json    # {"workspaces": [...], "failures": [...]}
+python vscode-workspace.py           # table: path, extension version, vscode version, pipe
+python vscode-workspace.py --path    # one path per line, made for copy-paste
+python vscode-workspace.py --json    # {"workspaces": [...], "failures": [...]}
 ```
 
-From PowerShell or cmd, use the same absolute path in Windows form: `%USERPROFILE%\.config\opencode\skills\vscode-mcp\vscode-workspace.py`.
+Do not hardcode an install path. Skills are loaded from several roots (`~/Desktop/local/agent-tools/skills`, `.agents/skills`, a plugin cache), and a stale absolute path fails with "No such file or directory" — which reads like "VS Code is not running" but is not. Resolve the sibling of this file: in bash, `cd "$(dirname "$0")"`; from a tool call, `dirname` of the SKILL.md path you were given.
+
+From PowerShell or cmd, `Set-Location` to this skill's folder first and run `python .\vscode-workspace.py`.
+
+## Step 0: open a window at the folder you need
+
+If no window is open at the folder you must act on, open one — and wait for it to answer before calling anything else:
+
+```bash
+code -n <folder>
+```
+
+`-n` forces a new window instead of reusing one. Then poll the script (`--path`) until the new folder appears, every second for up to 30 seconds. A window that has just started needs a few seconds before its bridge answers; calling `health_check` immediately fails with `ENOENT` on the pipe.
+
+One window serves one folder. A window on a parent folder does not serve a child: CMake Tools and the code model only attach to the window's first workspace folder.
 
 Exit code 0 means at least one workspace answered, 1 means none did, 2 means the platform is not Windows. Add `--timeout SECONDS` to raise the 3-second wait per pipe when a window is slow to answer. The script is a sibling of this SKILL.md and needs only the Python standard library, so there is no install step.
 
