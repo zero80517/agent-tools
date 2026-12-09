@@ -2,6 +2,19 @@
 
 This project uses [Semantic Versioning](https://semver.org/). The current version is also in [VERSION](VERSION).
 
+## 0.4.0 - 2026-12-09
+
+### Added
+
+- **`routerai-monitor` `activeMode`**: the generated overrides file now carries `"activeMode"` from `config.json` `active_mode` (shipped `quality`), after `activePreset`. Values outside the plugin's shipped `normal|budget|quality|deep` print a warning but are still emitted, so user-defined modes keep working. `report` and `apply` both write it, so a mode set here no longer has to be hand-added and silently lost on the next regeneration
+- **`routerai-monitor` preset notes**: `pools.yml` presets accept a `notes:` string, surfaced as a fourth **Notes** column at the end of the report's `## Preset pools` table and in `pools` output. Seeded with dated observations on three presets (2026-12-08)
+- **`routerai-monitor` apply warning**: `apply` warns instead of silently discarding a hand-added `enforcement` block when it regenerates the live overrides file
+
+### Changed
+
+- **`routerai-monitor` `load_pools`**: only keys in `tier_order` are read as tiers, so a preset-level key such as `notes:` no longer becomes a phantom tier; preset-level metadata is preserved instead of dropped
+- **`routerai-monitor` GLOSSARY**: adds **Preset**, **Mode** and **Escalation cost ceiling**
+
 ## 0.3.4 - 2026-12-07
 
 ### Changed

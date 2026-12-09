@@ -47,6 +47,7 @@ pools:
     heavy:
       model: ~deepseek/deepseek-v4-pro-latest
       reasoning_effort: high
+    notes: "DeepSeek V4 Flash as medium tier is solid: it does not drop connections and reasons well. (2026-12-08)"
   deepseek-flash-pro:
     fast:
       model: ~deepseek/deepseek-v4-flash-latest
@@ -67,6 +68,7 @@ pools:
     heavy:
       model: ~deepseek/deepseek-v4-pro-latest
       reasoning_effort: high
+    notes: "Claude Haiku as medium tier is the weakest link; it reasons noticeably poorly. (2026-12-08)"
   flash-glm-minimax:
     fast:
       model: z-ai/glm-5.3-flash
@@ -77,4 +79,5 @@ pools:
     heavy:
       model: minimax/minimax-m4
       reasoning_effort: high
+    notes: "GLM 5.3 as medium tier is strong, but the provider intermittently drops the connection. (2026-12-08)"
 

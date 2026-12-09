@@ -196,9 +196,17 @@ def load_tiers(path=TIERS_PATH):
 
 
 def load_pools(path=POOLS_PATH):
-    """{preset_name: {tier: {"model": ref, "reasoning_effort": level}}}"""
+    """{preset_name: {"notes": str, tier: {"model": ref, "reasoning_effort": level}}}
+
+    Only keys in `config.json` `tier_order` are tiers. A preset-level `notes:`
+    string is stored under the `"notes"` key and never becomes a phantom tier.
+    """
     if not Path(path).exists():
         return {}
+    try:
+        tier_order = list(load_config()["tier_order"])
+    except (OSError, ValueError, KeyError):
+        tier_order = ["fast", "medium", "heavy"]
     data = parse_yaml(path)
     pools = {}
     raw = data.get("pools") or {}
@@ -207,8 +215,12 @@ def load_pools(path=POOLS_PATH):
     for name, tiers in raw.items():
         if not isinstance(tiers, dict):
             continue
-        entries = {}
+        entries = {"notes": ""}
         for tier, entry in tiers.items():
+            if tier not in tier_order:
+                if tier == "notes" and isinstance(entry, str):
+                    entries["notes"] = entry.strip()
+                continue
             if isinstance(entry, dict):
                 model = entry.get("model")
                 effort = entry.get("reasoning_effort")
@@ -715,6 +727,7 @@ class _Resolver(object):
 class Preset(object):
     def __init__(self, name):
         self.name = name
+        self.notes = ""
         self.tiers = {}      # tier -> {requested, resolved_id, status, sum, effort, reason}
         self.total = None    # sum of the resolved tiers, None unless all resolved
         self.violations = []  # (tier, model_id, sum) above the tier ceiling (informational)
@@ -731,6 +744,7 @@ def build_presets(cfg, pools, resolver):
     out = []
     for name in sorted(pools):
         preset = Preset(name)
+        preset.notes = pools[name].get("notes") or ""
         for tier in cfg["tier_order"]:
             entry = pools[name].get(tier)
             if entry is None or not entry.get("model"):
@@ -1294,9 +1308,8 @@ def build_overrides_text(cfg, presets, day, active=None):
         lines.append("// NOTE: this preset exceeds the plugin's default costCeiling.multiple "
                      "(%s)." % fmt_num(PLUGIN_COST_CEILING))
         lines.append("// That ceiling is escalation-only (it never blocks loading a preset), but")
-        lines.append("// the expensive tier cannot be auto-escalated into. Raise it in the same")
-        lines.append('// file with: "enforcement": { "escalate": { "costCeiling": '
-                     '{ "multiple": <n> } } }')
+        lines.append("// the expensive tier cannot be auto-escalated into. Raise the plugin's")
+        lines.append("// own escalation cost ceiling (costCeiling.multiple) in the plugin config.")
         lines.append("//")
     lines.append("")
     lines.append("// Required provider registration in opencode.jsonc:")
@@ -1342,7 +1355,12 @@ def build_overrides_text(cfg, presets, day, active=None):
                                                    comma, note))
         lines.append("    }%s" % ("," if pi < len(ordered) - 1 else ""))
     lines.append("  },")
-    lines.append('  "activePreset": %s' % json.dumps(active_name))
+    lines.append('  "activePreset": %s,' % json.dumps(active_name))
+    active_mode = str(cfg.get("active_mode") or "normal").strip() or "normal"
+    if active_mode not in ("normal", "budget", "quality", "deep"):
+        sys.stderr.write("warning: config.json active_mode %r is not one of "
+                         "normal|budget|quality|deep; emitting it anyway\n" % active_mode)
+    lines.append('  "activeMode": %s' % json.dumps(active_mode))
     lines.append("}")
     lines.append("")
     return "\n".join(lines)
@@ -1496,9 +1514,9 @@ def cmd_report(args):
             elif preset.violations:
                 total = "%s (OVER CEILING)" % total
             table_rows.append([preset.name, preset_models_cell(cfg, preset, meta),
-                               total + status])
+                               total + status, preset.notes or ""])
         out.append(md_table(["Preset", "Models (fast \u2192 medium \u2192 heavy)",
-                             "Price"], table_rows))
+                             "Price", "Notes"], table_rows))
         out.append("")
         out.append("> Price is the sum of the three tiers' sum prices. Each tier has its own "
                    "ceiling (%s %s); a tier over its ceiling is flagged OVER CEILING but "
@@ -2909,6 +2927,19 @@ def apply_preset_files(cfg, preset, overrides_text, opencode_dir, dry_run=False)
     else:
         overrides_before = ""
 
+    # The generator never emits `enforcement`; warn when a hand-added block is
+    # about to be regenerated away. Report needs no such scan (skill-root copy
+    # never carries the block).
+    if overrides_before:
+        try:
+            live_keys = json.loads(strip_jsonc(overrides_before))
+        except (ValueError, TypeError):
+            live_keys = None
+        if isinstance(live_keys, dict) and "enforcement" in live_keys:
+            sys.stderr.write(
+                "warning: dropping hand-added \"enforcement\" block; escalation cost "
+                "ceiling returns to the plugin default (4)\n")
+
     # --- opencode.jsonc ---------------------------------------------------
     config_raw, config_before = _read_text_bytes(config_path)
     new = config_before
@@ -3141,6 +3172,8 @@ def cmd_pools(args):
         for tier, mid, sumv in preset.violations:
             print("  OVER CEILING: %s %s at %.2f (ceiling %.2f)"
                   % (tier, display_name(cfg, mid), sumv, ceiling_for(cfg, tier)))
+        if preset.notes:
+            print("  notes:   %s" % preset.notes)
         print("")
     ctx["con"].close()
     return 0

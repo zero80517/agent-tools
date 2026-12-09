@@ -21,6 +21,7 @@
   "alt_margin": 10,
   "stale_after_days": 28,
   "preset_provider": "routerai",
+  "active_mode": "quality",
   "overrides_filename": "opencode-model-router.overrides.jsonc",
   "display_flags": {"deepseek/deepseek-v3.2": "\ud83d\udca9"},
   "tier_order": ["fast", "medium", "heavy"],

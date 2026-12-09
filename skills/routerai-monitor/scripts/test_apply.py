@@ -7,6 +7,8 @@ Stdlib unittest only (no pytest). Run from the skill root:
     python -m unittest discover -s scripts -p "test_apply.py" -v
 """
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -21,6 +23,7 @@ import routerai_monitor as rm  # noqa: E402
 def make_cfg():
     return {
         "preset_provider": "routerai",
+        "active_mode": "quality",
         "overrides_filename": "opencode-model-router.overrides.jsonc",
         "tier_order": ["fast", "medium", "heavy"],
         "pool_ceiling_rub": 500,
@@ -45,6 +48,11 @@ def make_preset(name="deepseek-flash-pro",
         }
     preset.total = 30.0
     return preset
+
+
+class _FakeCon(object):
+    def close(self):
+        pass
 
 
 HANDWRITTEN = """{
@@ -198,6 +206,34 @@ class BuildOverridesTextTests(unittest.TestCase):
         self.assertEqual(data["activePreset"], "pricey")
         self.assertIn("Written by `apply pricey`", text)
 
+    def test_active_mode_from_config(self):
+        text = rm.build_overrides_text(self.cfg, self.presets, "2026-12-06")
+        data = json.loads(rm.strip_jsonc(text))
+        self.assertEqual(data["activeMode"], "quality")
+        # key order: presets, activePreset, activeMode
+        self.assertEqual(list(data), ["presets", "activePreset", "activeMode"])
+
+    def test_unknown_active_mode_warns_but_emits(self):
+        self.cfg["active_mode"] = "turbo"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            text = rm.build_overrides_text(self.cfg, self.presets, "2026-12-06")
+        data = json.loads(rm.strip_jsonc(text))
+        self.assertEqual(data["activeMode"], "turbo")
+        self.assertIn("active_mode", err.getvalue())
+
+    def test_never_emits_enforcement(self):
+        for cfg_mode in ("normal", "budget", "quality", "deep", "custom"):
+            self.cfg["active_mode"] = cfg_mode
+            text = rm.build_overrides_text(self.cfg, self.presets, "2026-12-06")
+            data = json.loads(rm.strip_jsonc(text))
+            self.assertNotIn("enforcement", data)
+
+    def test_generation_is_byte_identical(self):
+        first = rm.build_overrides_text(self.cfg, self.presets, "2026-12-06")
+        second = rm.build_overrides_text(self.cfg, self.presets, "2026-12-06")
+        self.assertEqual(first, second)
+
     def test_unknown_active_raises(self):
         with self.assertRaises(ValueError):
             rm.build_overrides_text(self.cfg, self.presets, "2026-12-06", active="nope")
@@ -261,6 +297,66 @@ class CeilingTests(unittest.TestCase):
 
     def test_chart_axis_max_uses_largest_ceiling(self):
         self.assertEqual(rm.chart_axis_max(make_cfg()), 1000.0)
+
+
+class PresetNotesTests(unittest.TestCase):
+    def setUp(self):
+        self.cfg = make_cfg()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.pools_path = self.dir / "pools.yml"
+        self.pools_path.write_text(
+            "version: 1\n"
+            "pools:\n"
+            "  noted:\n"
+            "    notes: \"A factual note. (2026-12-08)\"\n"
+            "    fast:\n"
+            "      model: ~deepseek/deepseek-v4-flash-latest\n"
+            "      reasoning_effort: low\n"
+            "    medium:\n"
+            "      model: ~deepseek/deepseek-v4-flash-latest\n"
+            "      reasoning_effort: high\n"
+            "    heavy:\n"
+            "      model: ~deepseek/deepseek-v4-pro-latest\n"
+            "      reasoning_effort: high\n",
+            encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _resolver(self):
+        return rm._Resolver(lambda ref: (ref.strip("~"), None), lambda mid: 10.0)
+
+    def test_notes_do_not_become_a_tier(self):
+        pools = rm.load_pools(self.pools_path)
+        tiers = set(pools["noted"]) - {"notes"}
+        self.assertEqual(tiers, {"fast", "medium", "heavy"})
+        self.assertEqual(pools["noted"]["notes"], "A factual note. (2026-12-08)")
+
+    def test_notes_reach_preset_and_report_row(self):
+        presets = rm.build_presets(self.cfg, rm.load_pools(self.pools_path), self._resolver())
+        preset = presets[0]
+        self.assertEqual(preset.notes, "A factual note. (2026-12-08)")
+        self.assertEqual(set(preset.tiers), {"fast", "medium", "heavy"})
+        table = rm.md_table(
+            ["Preset", "Models (fast \u2192 medium \u2192 heavy)", "Price", "Notes"],
+            [[preset.name, rm.preset_models_cell(self.cfg, preset, {}), "30.00", preset.notes]])
+        self.assertIn("A factual note. (2026-12-08)", table)
+
+    def test_notes_appear_in_pools_output(self):
+        pools = rm.load_pools(self.pools_path)
+        ctx = {"resolver": self._resolver(), "con": _FakeCon()}
+        out = io.StringIO()
+        saved = (rm._load_snapshot_context, rm.load_pools)
+        rm._load_snapshot_context = lambda: (self.cfg, ctx)
+        rm.load_pools = lambda: pools
+        try:
+            with contextlib.redirect_stdout(out):
+                rc = rm.cmd_pools(None)
+        finally:
+            rm._load_snapshot_context, rm.load_pools = saved
+        self.assertEqual(rc, 0)
+        self.assertIn("A factual note. (2026-12-08)", out.getvalue())
 
 
 class ApplyPresetFilesTests(unittest.TestCase):

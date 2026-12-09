@@ -207,10 +207,18 @@ python scripts/arena_import.py payload.json --json
 
 - `pools.yml` holds one preset per block: **exactly one model per tier**, with
   `reasoning_effort: low | medium | high`.
+- A preset may carry an optional preset-level `notes:` key (a single quoted string)
+  with a short factual observation about it. Notes are shown in the report's
+  `## Preset pools` table and by `pools`; they are **not** written into the overrides
+  file. Only `notes` is special — any other non-tier key is ignored, and never becomes
+  a tier.
 - Run `python scripts/routerai_monitor.py pools` to list the shipped presets, each
-  with its resolved model, price and effort per tier. A tier over its own cap
-  (`matrix_cap_rub` / `pool_ceiling_rub` / `tier_ceiling_rub`) is flagged
-  `OVER CEILING`, but nothing is refused — cost is advisory.
+  with its resolved model, price and effort per tier, plus its note when present. A
+  tier over its own cap (`matrix_cap_rub` / `pool_ceiling_rub` / `tier_ceiling_rub`) is
+  flagged `OVER CEILING`, but nothing is refused — cost is advisory.
+- `report` renders `## Preset pools` as a four-column table — `Preset`,
+  `Models (fast → medium → heavy)`, `Price`, `Notes` — with `Notes` last; a preset
+  without a note gets an empty cell.
 
 - `report` turns every complete, resolvable preset into an entry in the overrides
   file, **cheapest total first**, over-budget presets included.
@@ -254,6 +262,18 @@ python scripts/arena_import.py payload.json --json
   comment with its total cost (`154.90 ₽ per 1M tokens (33.38 fast + 33.38 medium
   + 88.14 heavy)`), a `costRatio` per tier relative to the cheapest tier, and
   `activePreset` set to the cheapest.
+- The top-level keys are `presets`, `activePreset`, and `activeMode`.
+  `activeMode` is **generated** from `config.json` `active_mode` (never hand-edit the
+  file). The known values are `normal`, `budget`, `quality`, `deep`; any other value is
+  written as-is with a warning, so custom plugin modes keep working. A runtime `/budget`
+  (or `/mode`) writes `~/.config/opencode/opencode-model-router.state.json`, which the
+  plugin applies **after** the overrides file — so the runtime state wins over the
+  generated `activeMode`.
+- The skill **never** emits an `enforcement` block. If a live overrides file has a
+  hand-added one, `apply` prints
+  `warning: dropping hand-added "enforcement" block; escalation cost ceiling returns to
+  the plugin default (4)` and regenerates the file without it; the escalation cost
+  ceiling then comes from the plugin config.
 - Over-budget presets are **not** excluded: they stay listed cheapest-first and remain
   selectable as `activePreset`. Each breaching tier carries a comment of the form
   `// over heavy ceiling (1000.00 ₽): actual 1180.00 ₽`.
@@ -336,7 +356,9 @@ Other plugin facts to check when you copy the file:
   price ratio exceeds 4× can be refused or limited by the plugin's own ceiling logic —
   the shipped `deepseek-flash-pro` is a mild 1 : 1 : 2.64, but a wider pool (say
   1 : 1 : 12) will trip it. Relax the shipped `costCeiling` (raise `multiple`, or set it
-  to `null`) in your plugin config if you use a wide pool.
+  to `null`) in your **plugin** config if you use a wide pool. The overrides file does
+  **not** carry an `enforcement` block: the skill never writes one, and `apply` reports
+  when it drops a hand-added one.
 
 ## Storage layout
 
@@ -348,8 +370,13 @@ data/arena_scores.csv      frozen LMArena snapshot, retained for history only
 data/arena_aliases.csv     arena_name -> catalogue_id renames
 reports/<day>/report.md
 reports/<day>/charts.html
-opencode-model-router.overrides.jsonc   skill root
+opencode-model-router.overrides.jsonc   skill root (presets, activePreset, activeMode)
 ```
+
+`config.json` `active_mode` (one of `normal` / `budget` / `quality` / `deep`) sets the
+generated `activeMode`; it is not a runtime setting. A runtime `/budget` writes
+`~/.config/opencode/opencode-model-router.state.json`, applied after the overrides file
+and therefore overriding it.
 
 `data/prices.db`, `data/raw/`, and `reports/` **are this skill's persistent state**.
 They are created on the first `snapshot` and accumulate in place across runs.

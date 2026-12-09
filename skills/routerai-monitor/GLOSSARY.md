@@ -59,6 +59,21 @@ excluded from the alternatives list and are surfaced as the reason under an Empt
 cell and as an `Over cap:` flag when a better-ranked contender was blocked by the cap.
 _Avoid_: expensive model, over-cap alternative
 
+**Preset**:
+A named assignment of one model to each of the three tiers (fast / medium / heavy),
+each with a reasoning effort. It is the unit the user selects and runs.
+_Avoid_: pool, profile, bundle
+
+**Mode**:
+A named routing policy that changes how work is delegated across tiers and how much
+each subagent may explore. It does not change which models the tiers use.
+_Avoid_: preset, setting, profile
+
+**Escalation cost ceiling**:
+The bound on how much more than the first attempt the escalation ladder may spend
+before it stops and reports the work unmet.
+_Avoid_: budget cap, price limit, cost ceiling
+
 **Stale snapshot**:
 An Agent Arena snapshot older than `stale_after_days` (28). Ranks are still used, but
 the report and chart say so explicitly.
