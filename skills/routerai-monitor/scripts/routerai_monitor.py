@@ -2027,6 +2027,7 @@ svg{max-width:100%;height:auto;display:block}
 </style></head><body>
 <h1>RouterAI preset price charts &mdash; __DAY__</h1>
 <p class="sub">RUB per 1M tokens (prompt + completion). Hover a point for its model; click a point to pin or unpin the name; click a legend entry to hide or show that model.</p>
+__HEADER__
 __SECTIONS__
 <script type="application/json" id="chart-data">__DATA__</script>
 <script>
@@ -2034,6 +2035,33 @@ __SECTIONS__
   var DATA = JSON.parse(document.getElementById('chart-data').textContent);
   var NS = 'http://www.w3.org/2000/svg';
   var state = {};
+
+  // Viewer UI state (tier filter, pinned labels, hidden legend entries, and the
+  // live preview's auto-refresh toggle) survives a reload. Private mode or a
+  // disabled store must never throw: every access is guarded.
+  var STORE_KEY = 'routerai-monitor-ui-v1';
+  function readUI(){
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) { return {}; }
+      var obj = JSON.parse(raw);
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch (e) { return {}; }
+  }
+  var UI = readUI();
+  function saveUI(){
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(UI)); } catch (e) {}
+  }
+  function savePresetState(name, st){
+    if (!UI.pins) { UI.pins = {}; }
+    if (!UI.hidden) { UI.hidden = {}; }
+    if (st.pin) { UI.pins[name] = st.pin; } else { delete UI.pins[name]; }
+    UI.hidden[name] = st.hidden;
+    saveUI();
+  }
+  window.__rmClearUIState = function(){
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+  };
 
   function svgEl(n, a){
     var e = document.createElementNS(NS, n);
@@ -2066,6 +2094,15 @@ __SECTIONS__
   function draw(idx){
     var spec = DATA.presets[idx];
     var st = state[spec.name] || (state[spec.name] = {hidden: {}});
+    if (!st.restored) {
+      st.restored = true;
+      if (UI.hidden && UI.hidden[spec.name]) {
+        for (var hk in UI.hidden[spec.name]) {
+          if (UI.hidden[spec.name][hk]) { st.hidden[hk] = true; }
+        }
+      }
+      if (UI.pins && UI.pins[spec.name]) { st.pin = UI.pins[spec.name]; }
+    }
     var host = document.getElementById('host-' + idx);
     var tip = document.getElementById('tip-' + idx);
     var old = host.querySelector('svg');
@@ -2148,6 +2185,7 @@ __SECTIONS__
           } else {
             st.pin = {label: s.label, day: q[2][0], value: q[2][1], color: s.color, x: q[0], y: q[1]};
           }
+          savePresetState(spec.name, st);
           draw(idx);
         });
         svg.appendChild(hit);
@@ -2176,7 +2214,7 @@ __SECTIONS__
       sw.style.borderTopStyle = s.dash && s.dash !== 'none' ? 'dashed' : 'solid';
       b.appendChild(sw);
       b.appendChild(document.createTextNode(s.label));
-      b.addEventListener('click', function(){ st.hidden[s.label] = !st.hidden[s.label]; draw(idx); });
+      b.addEventListener('click', function(){ st.hidden[s.label] = !st.hidden[s.label]; savePresetState(spec.name, st); draw(idx); });
       legend.appendChild(b);
     });
   }
@@ -2308,18 +2346,56 @@ __SECTIONS__
     var box = document.getElementById('tier-filter-controls');
     if (!box) { return; }
     var inputs = box.querySelectorAll('input[data-tier]');
+    var saved = (UI.tiers && typeof UI.tiers === 'object') ? UI.tiers : null;
+    // Restore before binding so the first scatter render uses the saved filter.
+    for (var r = 0; r < inputs.length; r++) {
+      var tname = inputs[r].getAttribute('data-tier');
+      if (saved && Object.prototype.hasOwnProperty.call(saved, tname)) {
+        inputs[r].checked = !!saved[tname];
+      }
+      tierOn[tname] = inputs[r].checked;
+    }
     for (var i = 0; i < inputs.length; i++) {
       (function(input){
         input.addEventListener('change', function(){
-          tierOn[input.getAttribute('data-tier')] = input.checked;
+          var t = input.getAttribute('data-tier');
+          tierOn[t] = input.checked;
+          if (!UI.tiers) { UI.tiers = {}; }
+          UI.tiers[t] = input.checked;
+          saveUI();
           renderScatterPanels();
         });
       })(inputs[i]);
     }
   }
 
+  // Live-preview auto-refresh: off unless the viewer ticked it. Saves its own
+  // state in the shared store; the timer never reloads a hidden tab.
+  function bindAutoRefresh(){
+    var box = document.getElementById('autorefresh');
+    if (!box) { return; }
+    if (UI.autorefresh) { box.checked = true; }
+    function tick(){
+      if (!box.checked) { return; }
+      if (document.visibilityState !== 'visible') { return; }
+      location.reload();
+    }
+    var timer = null;
+    function arm(){
+      if (timer) { clearInterval(timer); timer = null; }
+      if (box.checked) { timer = setInterval(tick, 120000); }
+    }
+    box.addEventListener('change', function(){
+      UI.autorefresh = box.checked;
+      saveUI();
+      arm();
+    });
+    arm();
+  }
+
   DATA.presets.forEach(function(spec, idx){ draw(idx); });
   bindTierFilter();
+  bindAutoRefresh();
   renderScatterPanels();
 })();
 </script>
@@ -2327,72 +2403,18 @@ __SECTIONS__
 """
 
 
-def render_charts_html(cfg, data, sections):
+def render_charts_html(cfg, data, sections, header=""):
     payload = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     payload = payload.replace("<", "\\u003c")
     html = HTML_TEMPLATE.replace("__DAY__", data["day"])
+    html = html.replace("__HEADER__", header)
     html = html.replace("__SECTIONS__", "\n".join(sections))
     html = html.replace("__DATA__", payload)
     return html
 
 
-# ---------------------------------------------------------------------------
-# command: chart
-# ---------------------------------------------------------------------------
-def cmd_chart(args):
-    cfg = load_config()
-    con = connect()
-    days = load_all_days(con)
-    if not days:
-        print("no snapshots in DB; run `snapshot` first")
-        return 2
-    day = days[-1]
-    days, series, meta = load_series(con)
-    _version, _heuristic_on, selection = load_tiers()
-    pools = load_pools()
-
-    latest_sums = {}
-    for mid in series:
-        per_dim = series[mid].get("sum", {})
-        if day in per_dim:
-            latest_sums[mid] = per_dim[day]
-    known_ids = set(latest_sums)
-    alias_map = dict(con.execute(
-        "SELECT alias_id, concrete_id FROM alias_map WHERE day=? ORDER BY alias_id", (day,)
-    ).fetchall())
-    resolver = _Resolver(
-        lambda ref: resolve_ref_stored(ref, alias_map, known_ids),
-        lambda mid: latest_sums.get(mid))
-    presets = [p for p in build_presets(cfg, pools, resolver) if p.total is not None]
-
-    rows = []
-    for mid in sorted(latest_sums):
-        rows.append({
-            "id": mid,
-            "name": meta.get(mid, {}).get("name", ""),
-            "vendor": meta.get(mid, {}).get("vendor", disp_vendor(cfg, vendor_of(mid))),
-            "sum": latest_sums[mid],
-            "created": meta.get(mid, {}).get("created") or 0,
-        })
-    arena = load_agentic()[0]
-    cell, _source, cellinfo = fill_matrix(cfg, rows, arena)
-    cell, _source, _unresolved, _over = apply_overrides(
-        cfg, cell, _source, selection, resolver)
-    scatter = scatter_points(cfg, cell, cellinfo, latest_sums, meta)
-    alts = alternative_points(cfg, cell, cellinfo)
-
-    outdir = REPORTS_DIR / day
-    outdir.mkdir(parents=True, exist_ok=True)
-    for legacy in LEGACY_CHARTS:
-        stale = outdir / legacy
-        if stale.exists():
-            stale.unlink()
-    # `charts.html` is the only chart artefact; drop the old static SVG twins
-    # from this day (other days keep theirs untouched).
-    for twin in sorted(outdir.glob("chart_*.svg")):
-        twin.unlink()
-
-    data = chart_payload(cfg, day, days, presets, series, meta, scatter, alts)
+def chart_sections(cfg, presets, alts):
+    """The `<section>` blocks for one day's chart. One copy, shared by every renderer."""
     sections = []
     sections.append('<section id="scatter">')
     sections.append('<h2>Index vs price &mdash; matrix picks</h2>')
@@ -2422,12 +2444,165 @@ def cmd_chart(args):
         sections.append('<div class="legend" id="legend-%d"></div>' % idx)
         sections.append('<div class="host" id="host-%d"><div class="tip" id="tip-%d"></div></div>' % (idx, idx))
         sections.append('</section>')
-    write_text_lf(outdir / "charts.html", render_charts_html(cfg, data, sections))
+    return sections
+
+
+def build_chart_html(cfg, con, series=None, meta=None, days=None, resolver=None,
+                     latest_sums=None, header=""):
+    """Build (day, data, sections, html) for one day. Defaults reproduce cmd_chart exactly.
+
+    When series/meta/days/resolver/latest_sums are supplied they override the DB
+    load — that is how the live preview injects ephemeral prices. Writes nothing.
+    """
+    db_days = load_all_days(con)
+    if not db_days:
+        return None, None, None, None
+    day = db_days[-1]
+    if series is None or meta is None or days is None:
+        s_days, s_series, s_meta = load_series(con)
+        if days is None:
+            days = s_days
+        if series is None:
+            series = s_series
+        if meta is None:
+            meta = s_meta
+
+    if latest_sums is None:
+        latest_sums = {}
+        for mid in series:
+            per_dim = series[mid].get("sum", {})
+            if day in per_dim:
+                latest_sums[mid] = per_dim[day]
+
+    if resolver is None:
+        known_ids = set(latest_sums)
+        alias_map = dict(con.execute(
+            "SELECT alias_id, concrete_id FROM alias_map WHERE day=? ORDER BY alias_id", (day,)
+        ).fetchall())
+        resolver = _Resolver(
+            lambda ref: resolve_ref_stored(ref, alias_map, known_ids),
+            lambda mid: latest_sums.get(mid))
+    presets = [p for p in build_presets(cfg, load_pools(), resolver) if p.total is not None]
+
+    rows = []
+    for mid in sorted(latest_sums):
+        rows.append({
+            "id": mid,
+            "name": meta.get(mid, {}).get("name", ""),
+            "vendor": meta.get(mid, {}).get("vendor", disp_vendor(cfg, vendor_of(mid))),
+            "sum": latest_sums[mid],
+            "created": meta.get(mid, {}).get("created") or 0,
+        })
+    arena = load_agentic()[0]
+    cell, _source, cellinfo = fill_matrix(cfg, rows, arena)
+    cell, _source, _unresolved, _over = apply_overrides(
+        cfg, cell, _source, load_tiers()[2], resolver)
+    scatter = scatter_points(cfg, cell, cellinfo, latest_sums, meta)
+    alts = alternative_points(cfg, cell, cellinfo)
+
+    data = chart_payload(cfg, day, days, presets, series, meta, scatter, alts)
+    sections = chart_sections(cfg, presets, alts)
+    html = render_charts_html(cfg, data, sections, header)
+    return day, data, sections, html
+
+
+def live_chart_html(cfg, payload, header=""):
+    """Render the chart from a live API payload, in memory, without touching the DB.
+
+    Ephemeral: prior days come from the DB, today's newest point = the live price.
+    Returns (html, day, n_models, live_sums).
+    """
+    day = datetime.datetime.now(tz=UTC).date().isoformat()
+    models = payload.get("data", [])
+    by_id, concrete_by_key = build_catalogue(models)
+    chat = [m for m in models
+            if m.get("id") and not is_alias(m.get("id")) and is_chat_model(m)]
+    live_sums = {m["id"]: sum_price_of(m) for m in chat}
+
+    con = connect()
+    try:
+        db_days, db_series, db_meta = load_series(con)
+    finally:
+        con.close()
+
+    # Copy deeply enough that we never mutate DB-derived structures in place.
+    series = {}
+    for mid, dims in db_series.items():
+        series[mid] = {dim: dict(per_day) for dim, per_day in dims.items()}
+    meta = {mid: dict(info) for mid, info in db_meta.items()}
+
+    for m in chat:
+        mid = m["id"]
+        s = live_sums.get(mid)
+        if s is None:
+            continue
+        name = m.get("name", "")
+        series.setdefault(mid, {}).setdefault("sum", {})[day] = s
+        meta[mid] = {
+            "vendor": disp_vendor(cfg, vendor_of(mid)),
+            "name": name,
+            "tier": classify_model(cfg, mid, name),
+            "selected": 0,
+            "created": m.get("created") or 0,
+        }
+
+    days = sorted(set(db_days) | {day})
+    latest_sums = {mid: s for mid, s in live_sums.items() if s is not None}
+    resolver = _Resolver(
+        lambda ref: resolve_ref_catalogue(ref, by_id, concrete_by_key),
+        lambda mid: latest_sums.get(mid))
+
+    rows = []
+    for mid in sorted(latest_sums):
+        rows.append({
+            "id": mid,
+            "name": meta.get(mid, {}).get("name", ""),
+            "vendor": meta.get(mid, {}).get("vendor", disp_vendor(cfg, vendor_of(mid))),
+            "sum": latest_sums[mid],
+            "created": meta.get(mid, {}).get("created") or 0,
+        })
+    arena = load_agentic()[0]
+    cell, _s, cellinfo = fill_matrix(cfg, rows, arena)
+    cell, _s, _u, _o = apply_overrides(cfg, cell, _s, load_tiers()[2], resolver)
+    presets = [p for p in build_presets(cfg, load_pools(), resolver) if p.total is not None]
+    scatter = scatter_points(cfg, cell, cellinfo, latest_sums, meta)
+    alts = alternative_points(cfg, cell, cellinfo)
+
+    sections = chart_sections(cfg, presets, alts)
+    data = chart_payload(cfg, day, days, presets, series, meta, scatter, alts)
+    html = render_charts_html(cfg, data, sections, header)
+    return html, day, len(latest_sums), latest_sums
+
+
+# ---------------------------------------------------------------------------
+# command: chart
+# ---------------------------------------------------------------------------
+def cmd_chart(args):
+    cfg = load_config()
+    con = connect()
+    day, data, _sections, html = build_chart_html(cfg, con, header="")
+    if day is None:
+        print("no snapshots in DB; run `snapshot` first")
+        con.close()
+        return 2
+
+    outdir = REPORTS_DIR / day
+    outdir.mkdir(parents=True, exist_ok=True)
+    for legacy in LEGACY_CHARTS:
+        stale = outdir / legacy
+        if stale.exists():
+            stale.unlink()
+    # `charts.html` is the only chart artefact; drop the old static SVG twins
+    # from this day (other days keep theirs untouched).
+    for twin in sorted(outdir.glob("chart_*.svg")):
+        twin.unlink()
+
+    write_text_lf(outdir / "charts.html", html)
 
     con.close()
     print("charts written: %s" % outdir)
     print("  charts.html (%d picks + %d alternatives)"
-          % (len(scatter), len(alts)))
+          % (len(data["scatter"]), len(data["scatter_alts"])))
     return 0
 
 

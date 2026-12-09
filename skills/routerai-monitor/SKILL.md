@@ -46,7 +46,11 @@ python scripts/routerai_monitor.py pools
 python scripts/routerai_monitor.py apply <preset>
 python scripts/arena_import.py <page.html>
 python scripts/arena_import.py <payload.json> --json
+python scripts/preview_server.py            # live preview on http://127.0.0.1:8765/
 ```
+
+- `preview_server.py` — serve an in-memory live preview (`Live preview` below). Does not
+  write `data/` or `reports/`; only its `Report` button writes artefacts.
 
 - `snapshot` — fetch the catalogue and UPSERT one row per (day, model_id, dim) for
   **every chat model** (text-output, priced per token), not a curated list. Non-chat
@@ -253,6 +257,45 @@ python scripts/arena_import.py payload.json --json
 - Lines are coloured per vendor brand from `config.json` `vendor_colors` (grey
   `#888888` fallback with a warning) and styled by `vendor_styles` (dash + marker
   shape). Qwen and GLM carry non-default styles; xAI uses a diamond.
+
+## Live preview
+
+`python scripts/preview_server.py [--port 8765] [--no-open] [--no-fetch]` serves the
+chart in memory on `http://127.0.0.1:<port>/` (loopback only, never `0.0.0.0`),
+auto-opens the browser unless `--no-open`, and prints the URL. Ctrl+C exits cleanly.
+Stdlib only; imports `routerai_monitor.py`.
+
+- **Ephemeral tip.** With a network fetch (the default) the newest point on every line
+  is the **live** price for today (UTC), layered on the DB history —
+  `live_chart_html()` copies the stored series, appends today = the live sum, and
+  renders without touching the DB. `preset_series` only plots days present in
+  `series[mid]["sum"]`, so the "DB history + live tip" line falls out for free.
+- **Refresh** (`POST /refresh`) re-fetches and re-renders the same in-memory page and
+  `303`-redirects back to `/`. No DB write, no file write.
+- **Report** (`POST /report`) runs `snapshot` → `report` → `chart` synchronously (its
+  response time is the pipeline time) and writes today's `reports/<day>/report.md`,
+  `reports/<day>/charts.html`, and the skill-root overrides file. Each overwritten
+  artefact is first copied to `<name>.bak`. A `report` exit of **1** (a selected model's
+  price changed) is treated as success; only non-`{0,1}` is a failure. The endpoint
+  answers `204 No Content` on success and `500` on failure — it never redirects, so the
+  current charts stay untouched until the user refreshes.
+- **One run at a time.** A single global lock serialises pipeline runs; a concurrent
+  `Report` (or live render) gets `409 a run is already in progress`. There is no job
+  queue: `/report` runs synchronously.
+- **`--no-fetch`** renders from the DB only (no network) with a `Live fetch disabled`
+  header; `/report` then returns `409 report needs network`.
+- **Auto-refresh is off by default.** A header checkbox, when ticked, reloads every 120 s
+  and pauses on a hidden tab (`document.visibilityState`); its state persists in
+  `localStorage` under `routerai-monitor-ui-v1` alongside the tier filter, pinned labels
+  and legend hide states. A **Clear view state** button (and
+  `window.__rmClearUIState()`) wipes that key.
+- The header block (`Live prices: fetched HH:MM:SS`, `Snapshot: <day> (N models)`, the
+  controls) appears **only** on the live page; the static `reports/<day>/charts.html`
+  gains nothing but an empty line where the header slot sits.
+- Rendering never writes `data/` — only `Report` writes artefacts. Bind is loopback
+  only; payload text is HTML-escaped; every response is `Cache-Control: no-store`; each
+  request logs one line to stderr; a handler exception returns a `500` page with the
+  traceback in a `<pre>` (a local tool).
 
 ## The overrides file
 

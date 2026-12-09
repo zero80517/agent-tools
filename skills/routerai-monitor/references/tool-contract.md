@@ -346,6 +346,9 @@ provider families it does not recognise:
   **once** and labelled `fast+medium` (labels built in `preset_series`).
 - With one day there is no `<polyline>` (a single point cannot form a line); the
   styling shows on the markers and value labels, and a "not a trend" banner is drawn.
+- `scripts/preview_server.py` renders the same template in memory (`live_chart_html`,
+  `build_chart_html`); preview rendering never writes `data/` and only its `Report`
+  button writes artifacts.
 
 ## Chart colours and styles (`vendor_colors`, `vendor_styles`)
 
