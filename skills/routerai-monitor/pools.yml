@@ -32,9 +32,13 @@
 #   glm-flash-ds-flash-pro    1 : 1.88 : 4.96      3.64 OK      7.84        8
 #   deepseek-flash-pro        1 : 1    : 2.64      3.64 OK      4.64        5
 #   glm-haiku-ds              1 : 3.66 : 4.96      2.35 OK      9.62        10
+#   glm-flash-ember-minimax   1 : 3.62 : 23.55     7.50 NO      28.17       8 (med->h) / 29 (full)
+#   glm-flash-ember-ds-pro    1 : 3.62 : 32.97     10.10 NO     37.59       11 (med->h) / 38 (full)
 #
 # Bottom line: leave multiple at 4 unless the explore agent must climb fast->heavy
 # in one task - then set 8 (for glm-flash-ds-flash-pro) or 10 (glm-haiku-ds).
+# glm-flash-ember-* FAIL the default 4 even on a medium->heavy climb: set 8
+# (glm-flash-ember-minimax) or 11 (glm-flash-ember-ds-pro), or `null`.
 version: 1
 pools:
   glm-flash-ds-flash-pro:
@@ -80,4 +84,24 @@ pools:
       model: minimax/minimax-m4
       reasoning_effort: high
     notes: "GLM 5.3 as medium tier is strong, but the provider intermittently drops the connection. (2026-12-08)"
+  glm-flash-ember-minimax:
+    fast:
+      model: ~z-ai/glm-flash-latest
+      reasoning_effort: low
+    medium:
+      model: meta/muse-ember
+      reasoning_effort: high
+    heavy:
+      model: minimax/minimax-m4
+      reasoning_effort: high
+  glm-flash-ember-ds-pro:
+    fast:
+      model: ~z-ai/glm-flash-latest
+      reasoning_effort: low
+    medium:
+      model: meta/muse-ember
+      reasoning_effort: high
+    heavy:
+      model: ~deepseek/deepseek-v4-pro-latest
+      reasoning_effort: high
 

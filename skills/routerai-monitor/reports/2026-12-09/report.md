@@ -26,9 +26,11 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 | Preset | Models (fast → medium → heavy) | Price | Notes |
 |---|---|---|---|
+| glm-flash-ember-minimax | fast: GLM 5.3 Flash @low → medium: Muse Ember @high → heavy: MiniMax M4 @high | 508.26 |  |
 | flash-glm-minimax | fast: GLM 5.3 Flash @low → medium: GLM 5.3 @high → heavy: MiniMax M4 @high | 594.30 | GLM 5.3 as medium tier is strong, but the provider intermittently drops the connection. (2026-12-08) |
 | glm-flash-ds-flash-pro | fast: GLM 5.3 Flash @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 646.40 | DeepSeek V4 Flash as medium tier is solid: it does not drop connections and reasons well. (2026-12-08) |
 | deepseek-flash-pro | fast: DeepSeek V4.1 Flash 1017 @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 661.91 |  |
+| glm-flash-ember-ds-pro | fast: GLM 5.3 Flash @low → medium: Muse Ember @high → heavy: DeepSeek V4 Pro 0813 @high | 678.21 |  |
 | glm-haiku-ds | fast: GLM 5.3 Flash @low → medium: Claude Haiku 5.5 @high → heavy: DeepSeek V4 Pro 0813 @high | 678.21 | Claude Haiku as medium tier is the weakest link; it reasons noticeably poorly. (2026-12-08) |
 
 > Price is the sum of the three tiers' sum prices. Each tier has its own ceiling (fast 500.00, medium 500.00, heavy 1000.00 ₽); a tier over its ceiling is flagged OVER CEILING but never blocks `report` — the overrides file is still written.
@@ -390,7 +392,7 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 ## Overrides file
 
 - Path: `opencode-model-router.overrides.jsonc` (skill root; rewrite of the same file every run)
-- Presets written: 4, cheapest first; `activePreset` = `flash-glm-minimax` (594.30 ₽).
+- Presets written: 6, cheapest first; `activePreset` = `glm-flash-ember-minimax` (508.26 ₽).
 - The provider-registration snippet and the `effort` caveat are comments at the top of the file.
 
 ```jsonc
@@ -413,6 +415,7 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 //
 
 // Required provider registration in opencode.jsonc:
+//   "meta/muse-ember": {}
 //   "minimax/minimax-m4": {}
 //   "z-ai/glm-5.3": {}
 //   "z-ai/glm-5.3-flash": {}
@@ -423,6 +426,12 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 
 {
   "presets": {
+    // 508.26 ₽ per 1M tokens (18.04 fast + 65.36 medium + 424.86 heavy)
+    "glm-flash-ember-minimax": {
+      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/meta/muse-ember", "reasoning": { "effort": "high" }, "costRatio": 3.62 },
+      "heavy": { "model": "routerai/minimax/minimax-m4", "reasoning": { "effort": "high" }, "costRatio": 23.55 }
+    },
     // 594.30 ₽ per 1M tokens (18.04 fast + 151.40 medium + 424.86 heavy)
     "flash-glm-minimax": {
       "fast": { "model": "routerai/z-ai/glm-5.3-flash", "reasoning": { "effort": "low" }, "costRatio": 1 },
@@ -442,13 +451,19 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
       "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 17.73 }
     },
     // 678.21 ₽ per 1M tokens (18.04 fast + 65.36 medium + 594.81 heavy)
+    "glm-flash-ember-ds-pro": {
+      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/meta/muse-ember", "reasoning": { "effort": "high" }, "costRatio": 3.62 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 32.97 }
+    },
+    // 678.21 ₽ per 1M tokens (18.04 fast + 65.36 medium + 594.81 heavy)
     "glm-haiku-ds": {
       "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/~anthropic/claude-haiku-latest", "reasoning": { "effort": "high" }, "costRatio": 3.62 },
       "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 32.97 }
     }
   },
-  "activePreset": "flash-glm-minimax",
+  "activePreset": "glm-flash-ember-minimax",
   "activeMode": "quality"
 }
 ```

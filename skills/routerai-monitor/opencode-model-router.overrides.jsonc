@@ -17,6 +17,7 @@
 //
 
 // Required provider registration in opencode.jsonc:
+//   "meta/muse-ember": {}
 //   "minimax/minimax-m4": {}
 //   "z-ai/glm-5.3": {}
 //   "z-ai/glm-5.3-flash": {}
@@ -27,6 +28,12 @@
 
 {
   "presets": {
+    // 508.26 ₽ per 1M tokens (18.04 fast + 65.36 medium + 424.86 heavy)
+    "glm-flash-ember-minimax": {
+      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/meta/muse-ember", "reasoning": { "effort": "high" }, "costRatio": 3.62 },
+      "heavy": { "model": "routerai/minimax/minimax-m4", "reasoning": { "effort": "high" }, "costRatio": 23.55 }
+    },
     // 594.30 ₽ per 1M tokens (18.04 fast + 151.40 medium + 424.86 heavy)
     "flash-glm-minimax": {
       "fast": { "model": "routerai/z-ai/glm-5.3-flash", "reasoning": { "effort": "low" }, "costRatio": 1 },
@@ -46,12 +53,18 @@
       "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 17.73 }
     },
     // 678.21 ₽ per 1M tokens (18.04 fast + 65.36 medium + 594.81 heavy)
+    "glm-flash-ember-ds-pro": {
+      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/meta/muse-ember", "reasoning": { "effort": "high" }, "costRatio": 3.62 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 32.97 }
+    },
+    // 678.21 ₽ per 1M tokens (18.04 fast + 65.36 medium + 594.81 heavy)
     "glm-haiku-ds": {
       "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/~anthropic/claude-haiku-latest", "reasoning": { "effort": "high" }, "costRatio": 3.62 },
       "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 32.97 }
     }
   },
-  "activePreset": "flash-glm-minimax",
+  "activePreset": "glm-flash-ember-minimax",
   "activeMode": "quality"
 }
