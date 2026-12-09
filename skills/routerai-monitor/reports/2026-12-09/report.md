@@ -26,10 +26,10 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 | Preset | Models (fast → medium → heavy) | Price | Notes |
 |---|---|---|---|
-| glm-flash-ds-flash-pro | fast: GLM 5.3 Flash @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 454.23 | DeepSeek V4 Flash as medium tier is solid: it does not drop connections and reasons well. (2026-12-08) |
-| deepseek-flash-pro | fast: DeepSeek V4.1 Flash 1017 @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 469.74 |  |
-| glm-haiku-ds | fast: GLM 5.3 Flash @low → medium: Claude Haiku 5.5 @high → heavy: DeepSeek V4 Pro 0813 @high | 486.04 | Claude Haiku as medium tier is the weakest link; it reasons noticeably poorly. (2026-12-08) |
 | flash-glm-minimax | fast: GLM 5.3 Flash @low → medium: GLM 5.3 @high → heavy: MiniMax M4 @high | 594.30 | GLM 5.3 as medium tier is strong, but the provider intermittently drops the connection. (2026-12-08) |
+| glm-flash-ds-flash-pro | fast: GLM 5.3 Flash @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 646.40 | DeepSeek V4 Flash as medium tier is solid: it does not drop connections and reasons well. (2026-12-08) |
+| deepseek-flash-pro | fast: DeepSeek V4.1 Flash 1017 @low → medium: DeepSeek V4.1 Flash 1017 @high → heavy: DeepSeek V4 Pro 0813 @high | 661.91 |  |
+| glm-haiku-ds | fast: GLM 5.3 Flash @low → medium: Claude Haiku 5.5 @high → heavy: DeepSeek V4 Pro 0813 @high | 678.21 | Claude Haiku as medium tier is the weakest link; it reasons noticeably poorly. (2026-12-08) |
 
 > Price is the sum of the three tiers' sum prices. Each tier has its own ceiling (fast 500.00, medium 500.00, heavy 1000.00 ₽); a tier over its ceiling is flagged OVER CEILING but never blocks `report` — the overrides file is still written.
 
@@ -38,8 +38,8 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 | Tier | Anthropic | OpenAI | DeepSeek | Kimi | Meta | Qwen | GLM | Google | MiniMax | xAI |
 |---|---|---|---|---|---|---|---|---|---|---|
 | fast | Claude Haiku 5.5 (65.36, #34) | GPT-6 Luna (65.36, #38) | DeepSeek V4.1 Flash (67.11, #35) | — | Muse Ember (65.36, #40) | Qwen3.8 Flash (53.92, #59) | GLM 5.3 Flash (18.04, #55) | Gemini 3.8 Flash (490.23, #28) | MiniMax M3.1 Flash (71.49, #56) | — |
-| medium | — | — | — | — | — | Qwen4 35B A3B (18.30, #46) | — | — | MiniMax M4 (424.86, #17) | — |
-| heavy | — | — | DeepSeek V4 Pro 0813 (402.64, #49) | Kimi K3.1 Pro (909.97, #25) | — | Qwen4 Max (620.95, #22) | GLM 5.4 (566.48, #27) | Gemini 4 Hydrogen (980.45, #9) | — | — |
+| medium | — | — | — | — | — | Qwen4 35B A3B (35.84, #46) | — | — | MiniMax M4 (424.86, #17) | — |
+| heavy | — | — | DeepSeek V4 Pro 0813 (594.81, #49) | Kimi K3.1 Pro (909.97, #25) | — | Qwen4 Max (620.95, #22) | GLM 5.4 (566.48, #27) | Gemini 4 Hydrogen (980.45, #9) | — | — |
 
 > Each cell is `model (sum, #rank)`. Sum is rounded once from the raw per-token prices. Full picks, Agent Arena Index and priced alternatives are under `## Alternatives`.
 
@@ -72,7 +72,7 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 - **medium** — Empty — no ranked model under 500
 
-- **heavy** — DeepSeek V4 Pro 0813 High — 402.64 ₽ — index 1073.4 — #49
+- **heavy** — DeepSeek V4 Pro 0813 High — 594.81 ₽ — index 1073.4 — #49
 
 
 ### Kimi
@@ -97,7 +97,7 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 - **fast** — Qwen3.8 Flash — 53.92 ₽ — index 1038.2 — #59
 
-- **medium** — Qwen4 35B A3B — 18.30 ₽ — index 1086.5 — #46
+- **medium** — Qwen4 35B A3B — 35.84 ₽ — index 1086.5 — #46
   - Qwen3.8 27B — 133.45 ₽ — index 1030.7 — #60
   - Qwen3.7 Plus — 120.01 ₽ — index 992.8 — #66
 
@@ -288,9 +288,9 @@ Comparing **2026-12-08** → **2026-12-09**. Only models selected by a preset or
 - `anthropic/claude-haiku-5.5` input: 10.82 → 10.89 (up 0.65%)
 - `anthropic/claude-haiku-5.5` output: 54.11 → 54.47 (up 0.67%)
 - `anthropic/claude-haiku-5.5` sum: 64.94 → 65.36 (up 0.65%)
-- `deepseek/deepseek-v4-pro-0813` input: 100.00 → 100.66 (up 0.66%)
-- `deepseek/deepseek-v4-pro-0813` output: 300.00 → 301.98 (up 0.66%)
-- `deepseek/deepseek-v4-pro-0813` sum: 400.00 → 402.64 (up 0.66%)
+- `deepseek/deepseek-v4-pro-0813` input: 100.00 → 198.27 (up 98.27%)
+- `deepseek/deepseek-v4-pro-0813` output: 300.00 → 396.54 (up 32.18%)
+- `deepseek/deepseek-v4-pro-0813` sum: 400.00 → 594.81 (up 48.70%)
 - `deepseek/deepseek-v4.1-flash` input: 16.67 → 16.78 (up 0.66%)
 - `deepseek/deepseek-v4.1-flash` output: 50.00 → 50.33 (up 0.66%)
 - `deepseek/deepseek-v4.1-flash` sum: 66.67 → 67.11 (up 0.66%)
@@ -321,9 +321,9 @@ Comparing **2026-12-08** → **2026-12-09**. Only models selected by a preset or
 - `qwen/qwen3.8-flash` input: 16.23 → 12.31 (down 24.15%)
 - `qwen/qwen3.8-flash` output: 50.87 → 41.61 (down 18.20%)
 - `qwen/qwen3.8-flash` sum: 67.10 → 53.92 (down 19.64%)
-- `qwen/qwen4-35b-a3b` input: 4.22 → 2.61 (down 38.15%)
-- `qwen/qwen4-35b-a3b` output: 31.39 → 15.69 (down 50.02%)
-- `qwen/qwen4-35b-a3b` sum: 35.61 → 18.30 (down 48.61%)
+- `qwen/qwen4-35b-a3b` input: 4.22 → 4.25 (up 0.71%)
+- `qwen/qwen4-35b-a3b` output: 31.39 → 31.59 (up 0.64%)
+- `qwen/qwen4-35b-a3b` sum: 35.61 → 35.84 (up 0.65%)
 - `qwen/qwen4-max` input: 154.22 → 155.24 (up 0.66%)
 - `qwen/qwen4-max` output: 462.66 → 465.72 (up 0.66%)
 - `qwen/qwen4-max` sum: 616.88 → 620.95 (up 0.66%)
@@ -339,7 +339,16 @@ Comparing **2026-12-08** → **2026-12-09**. Only models selected by a preset or
 
 ## Intraday reprices (same day)
 
-None recorded.
+| model | dim | old ₽ | new ₽ | detected (UTC) |
+| --- | --- | --- | --- | --- |
+| deepseek/deepseek-v4-pro-0813 | sum | 402.64 | 594.81 | 2026-12-09T07:12:20Z |
+| deepseek/deepseek-v4-pro-0813 | input | 100.66 | 198.27 | 2026-12-09T07:12:20Z |
+| deepseek/deepseek-v4-pro-0813 | output | 301.98 | 396.54 | 2026-12-09T07:12:20Z |
+| deepseek/deepseek-v4-pro-0813 | cache_read | 3.36 | 15.25 | 2026-12-09T07:12:20Z |
+| qwen/qwen4-35b-a3b | sum | 18.30 | 35.84 | 2026-12-09T07:12:20Z |
+| qwen/qwen4-35b-a3b | input | 2.61 | 4.25 | 2026-12-09T07:12:20Z |
+| qwen/qwen4-35b-a3b | output | 15.69 | 31.59 | 2026-12-09T07:12:20Z |
+| qwen/qwen4-35b-a3b | cache_read | 0.13 | 0.32 | 2026-12-09T07:12:20Z |
 
 ## Selection audit
 
@@ -362,14 +371,14 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 | medium | DeepSeek | empty | — | — | — | — | — |
 | medium | Kimi | empty | — | — | — | — | — |
 | medium | Meta | empty | — | — | — | — | — |
-| medium | Qwen | heuristic | qwen/qwen4-35b-a3b | Qwen4 35B A3B | 18.30 | agentic | 46 |
+| medium | Qwen | heuristic | qwen/qwen4-35b-a3b | Qwen4 35B A3B | 35.84 | agentic | 46 |
 | medium | GLM | empty | — | — | — | — | — |
 | medium | Google | empty | — | — | — | — | — |
 | medium | MiniMax | heuristic | minimax/minimax-m4 | MiniMax M4 | 424.86 | agentic | 17 |
 | medium | xAI | empty | — | — | — | — | — |
 | heavy | Anthropic | empty | — | — | — | — | — |
 | heavy | OpenAI | empty | — | — | — | — | — |
-| heavy | DeepSeek | heuristic | deepseek/deepseek-v4-pro-0813 | DeepSeek V4 Pro 0813 | 402.64 | agentic | 49 |
+| heavy | DeepSeek | heuristic | deepseek/deepseek-v4-pro-0813 | DeepSeek V4 Pro 0813 | 594.81 | agentic | 49 |
 | heavy | Kimi | heuristic | moonshotai/kimi-k3.1-pro | Kimi K3.1 Pro | 909.97 | agentic | 25 |
 | heavy | Meta | empty | — | — | — | — | — |
 | heavy | Qwen | heuristic | qwen/qwen4-max | Qwen4 Max | 620.95 | agentic | 22 |
@@ -381,7 +390,7 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 ## Overrides file
 
 - Path: `opencode-model-router.overrides.jsonc` (skill root; rewrite of the same file every run)
-- Presets written: 4, cheapest first; `activePreset` = `glm-flash-ds-flash-pro` (454.23 ₽).
+- Presets written: 4, cheapest first; `activePreset` = `flash-glm-minimax` (594.30 ₽).
 - The provider-registration snippet and the `effort` caveat are comments at the top of the file.
 
 ```jsonc
@@ -414,32 +423,32 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 
 {
   "presets": {
-    // 454.23 ₽ per 1M tokens (18.04 fast + 33.55 medium + 402.64 heavy)
-    "glm-flash-ds-flash-pro": {
-      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
-      "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1.86 },
-      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 22.32 }
-    },
-    // 469.74 ₽ per 1M tokens (33.55 fast + 33.55 medium + 402.64 heavy)
-    "deepseek-flash-pro": {
-      "fast": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
-      "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1 },
-      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 12 }
-    },
-    // 486.04 ₽ per 1M tokens (18.04 fast + 65.36 medium + 402.64 heavy)
-    "glm-haiku-ds": {
-      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
-      "medium": { "model": "routerai/~anthropic/claude-haiku-latest", "reasoning": { "effort": "high" }, "costRatio": 3.62 },
-      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 22.32 }
-    },
     // 594.30 ₽ per 1M tokens (18.04 fast + 151.40 medium + 424.86 heavy)
     "flash-glm-minimax": {
       "fast": { "model": "routerai/z-ai/glm-5.3-flash", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/z-ai/glm-5.3", "reasoning": { "effort": "high" }, "costRatio": 8.39 },
       "heavy": { "model": "routerai/minimax/minimax-m4", "reasoning": { "effort": "high" }, "costRatio": 23.55 }
+    },
+    // 646.40 ₽ per 1M tokens (18.04 fast + 33.55 medium + 594.81 heavy)
+    "glm-flash-ds-flash-pro": {
+      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1.86 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 32.97 }
+    },
+    // 661.91 ₽ per 1M tokens (33.55 fast + 33.55 medium + 594.81 heavy)
+    "deepseek-flash-pro": {
+      "fast": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 17.73 }
+    },
+    // 678.21 ₽ per 1M tokens (18.04 fast + 65.36 medium + 594.81 heavy)
+    "glm-haiku-ds": {
+      "fast": { "model": "routerai/~z-ai/glm-flash-latest", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/~anthropic/claude-haiku-latest", "reasoning": { "effort": "high" }, "costRatio": 3.62 },
+      "heavy": { "model": "routerai/~deepseek/deepseek-v4-pro-latest", "reasoning": { "effort": "high" }, "costRatio": 32.97 }
     }
   },
-  "activePreset": "glm-flash-ds-flash-pro",
+  "activePreset": "flash-glm-minimax",
   "activeMode": "quality"
 }
 ```
