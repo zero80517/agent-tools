@@ -5,5 +5,6 @@
   "currency": "RUB",
   "source_url": "https://routerai.ru/api/v1/models",
   "user_agent": "routerai-monitor/2.0 (+local skill)",
+  "owns_arena_catalogue_ids": true,
   "notes": "Prices are ₽ (RUB) per 1M tokens, straight from the RouterAI API; no FX conversion is ever applied. ADR-0001/0002 invariants hold inside this pack."
 }

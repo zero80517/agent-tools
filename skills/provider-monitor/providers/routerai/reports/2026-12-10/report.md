@@ -15,7 +15,7 @@
 
 ## Cell format
 
-A cell is filled by the **best Agent Arena Index rank of the right class at or below that tier's matrix cap (fast 500.00, medium 500.00, heavy 1000.00 ₽)** (prompt + completion). Class is declared per provider in `config.json` (`provider_tiers`); a model is eligible only when it has an Agent Arena contender row, and legacy/excluded families never fill a cell.
+A cell is filled by the **best Agent Arena Index rank of the right class at or below that tier's matrix cap (fast 500.00, medium 500.00, heavy 1000.00 ₽)** (prompt + completion). Class is declared per provider in the shared `data/model_tiers.json` (`tier_keywords` + `provider_tiers`); a model is eligible only when it has an Agent Arena contender row, and legacy/excluded families never fill a cell.
 
 - `<model>` is the catalogue name with the vendor prefix stripped (e.g. `Claude Haiku 5.5`).
 - `<sum>` is that model's sum price, 2 decimals, `₽` per 1M tokens.

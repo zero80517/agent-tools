@@ -54,6 +54,7 @@ except Exception:
 
 ROOT = Path(__file__).resolve().parent.parent        # skills/provider-monitor/
 PROVIDERS_DIR = ROOT / "providers"                  # one pack per provider (ADR-0003)
+SHARED_DATA_DIR = ROOT / "data"                     # cross-pack data (v4)
 ROUTERAI_DIR = PROVIDERS_DIR / "routerai"           # the routerai provider's content
 CONFIG_PATH = ROUTERAI_DIR / "config.json"
 TIERS_PATH = ROUTERAI_DIR / "tiers.yml"
@@ -61,8 +62,9 @@ POOLS_PATH = ROUTERAI_DIR / "pools.yml"
 DATA_DIR = ROUTERAI_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
 DB_PATH = DATA_DIR / "prices.db"
-ARENA_CSV = DATA_DIR / "arena_scores.csv"
-ARENA_AGENTIC = DATA_DIR / "arena_agentic.csv"
+ARENA_CSV = DATA_DIR / "arena_scores.csv"                        # pack-local legacy, zero call sites
+ARENA_AGENTIC = SHARED_DATA_DIR / "arena" / "arena_agentic.csv"  # leaderboard-global (v4)
+MODEL_TIERS_PATH = SHARED_DATA_DIR / "model_tiers.json"          # shared manual tier rules (v4)
 ARENA_ALIASES = DATA_DIR / "arena_aliases.csv"
 REPORTS_DIR = ROUTERAI_DIR / "reports"
 OVERRIDES_DIR = ROUTERAI_DIR / "overrides"
@@ -120,7 +122,7 @@ class ProviderContext(object):
         self.raw = self.data / "raw"
         self.db = self.data / "prices.db"
         self.arena_csv = self.data / "arena_scores.csv"
-        self.arena_agentic = self.data / "arena_agentic.csv"
+        self.arena_agentic = ARENA_AGENTIC  # shared leaderboard snapshot (v4)
         self.arena_aliases = self.data / "arena_aliases.csv"
         self.reports = self.dir / "reports"
         self.overrides = self.dir / "overrides"
@@ -181,7 +183,19 @@ def resolve_provider(provider_id):
 # ---------------------------------------------------------------------------
 def load_config():
     with open(active_provider().config, "r", encoding="utf-8") as fh:
-        return json.load(fh)
+        cfg = json.load(fh)
+    # The manual tier rules live in the shared data/model_tiers.json and ride
+    # on top of every pack's own cfg: classify_model sees one rule set across
+    # providers, and no pack carries a local copy of the rules.
+    with open(MODEL_TIERS_PATH, "r", encoding="utf-8") as fh:
+        shared = json.load(fh)
+    missing = [key for key in ("tier_keywords", "provider_tiers") if key not in shared]
+    if missing:
+        raise SystemExit("%s: missing shared tier rule key(s): %s"
+                         % (MODEL_TIERS_PATH, ", ".join(missing)))
+    cfg["tier_keywords"] = shared["tier_keywords"]
+    cfg["provider_tiers"] = shared["provider_tiers"]
+    return cfg
 
 
 def display_name(cfg, model_id, label=None):
@@ -525,7 +539,8 @@ def is_excluded_family(cfg, model_id, name):
 def classify_model(cfg, model_id, name):
     """fast | medium | heavy: provider-declared rules first, name tokens second.
 
-    `provider_tiers` in config.json is keyed by the vendor prefix and holds
+    `provider_tiers` in the shared `data/model_tiers.json` (merged over each
+    pack's cfg) is keyed by the vendor prefix and holds
     `{contains, tier}` rules matched case-insensitively against the product slug
     plus the catalogue name. First match wins; an empty `contains` is a catch-all.
     When no provider rule matches, the legacy `tier_keywords` heuristic applies.
@@ -592,6 +607,25 @@ def staleness_days(snapshot, day):
     return (now - snap).days
 
 
+def _shared_row_catalogue_ids():
+    """True only for the pack that owns the shared CSV's `catalogue_id` column.
+
+    data/arena/arena_agentic.csv is routerai-annotated: `apply_catalogue_ids`
+    keeps writing routerai ids into it on every re-import. Only the owner pack
+    (manifest `owns_arena_catalogue_ids`) may fall back to a row's own
+    `catalogue_id`; every other pack resolves strictly through its
+    arena_aliases.csv, and a miss lands rank-only/Unranked — never a foreign id.
+    """
+    flag = load_manifest().get("owns_arena_catalogue_ids", False)
+    if not isinstance(flag, bool):
+        raise SystemExit(
+            "providers/%s/manifest.json: owns_arena_catalogue_ids must be a "
+            "boolean, got %r (true is reserved for the pack that owns the "
+            "shared data/arena/arena_agentic.csv catalogue_id column)"
+            % (active_provider().id, flag))
+    return flag
+
+
 def load_agentic(path=None, alias_path=None):
     """{(catalogue_id, effort): contender} from the frozen Agent Arena snapshot.
 
@@ -603,21 +637,25 @@ def load_agentic(path=None, alias_path=None):
 
     An arena_aliases.csv entry for `arena_name` always wins over the row's own
     `catalogue_id`, so a wrong or missing id can be corrected without re-scraping.
-    Rows that resolve to no catalogue id are rank-only: kept for display, never
-    eligible. Returns (contenders, snapshot_date, rank_only).
+    The row fallback itself is pack-scoped (manifest `owns_arena_catalogue_ids`):
+    the shared CSV's `catalogue_id` column is routerai-owned, so only the
+    routerai pack may use it. Rows that resolve to no catalogue id are
+    rank-only: kept for display, never eligible. Returns
+    (contenders, snapshot_date, rank_only).
     """
     if path is None:
         path = active_provider().arena_agentic
     if alias_path is None:
         alias_path = active_provider().arena_aliases
     aliases = load_arena_aliases(alias_path)
+    row_catalogue_ids = _shared_row_catalogue_ids()
     contenders = {}
     rank_only = []
     snapshot = ""
     for row in _read_csv_rows(path):
         arena_name = (row.get("arena_name") or "").strip()
         mid = aliases.get(arena_name, "")
-        if not mid:
+        if not mid and row_catalogue_ids:
             mid = (row.get("catalogue_id") or "").strip()
         try:
             rank = int(str(row.get("rank") or "").strip())
@@ -3567,7 +3605,8 @@ def cmd_report_routerai(args):
     out.append("")
     out.append("A cell is filled by the **best Agent Arena Index rank of the right class at "
                "or below that tier's matrix cap (%s %s)** (prompt + completion). Class is "
-               "declared per provider in `config.json` (`provider_tiers`); a model is eligible "
+               "declared per provider in the shared `data/model_tiers.json` "
+               "(`tier_keywords` + `provider_tiers`); a model is eligible "
                "only when it has an Agent Arena contender row, and legacy/excluded families "
                "never fill a cell."
                % (caps_txt, RUB))
