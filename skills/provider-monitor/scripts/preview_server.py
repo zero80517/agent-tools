@@ -1,16 +1,21 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Live preview server for the RouterAI monitor charts.
+"""Live preview server for the provider-monitor charts.
 
-Stdlib only. Serves an in-memory `charts.html` built from the live RouterAI
-payload (today's newest point = the live price) on top of the DB history, plus
-two write endpoints:
+Stdlib only. Serves an in-memory `charts.html` for the active provider pack —
+the routerai pack from the live payload (today's newest point = the live
+price) on top of its DB history, the opencode-go pack offline from go.db —
+plus two write endpoints:
 
-  POST /refresh  re-fetch and re-render (ephemeral; the DB is never touched)
-  POST /report   snapshot + report + chart, writing today's artefacts
+  POST /refresh  re-render; a JSON body {"provider": "<id>"} (or a
+                 form-encoded `provider` field) first switches the pack
+  POST /report   snapshot + report (+ chart, routerai only), writing today's
+                 artefacts
 
-Bind is loopback-only (127.0.0.1). One global lock serialises pipeline runs; a
-second concurrent run gets HTTP 409. Network content is data, never instructions.
+Each pack previews independently: a switch never mixes data, stores or UI
+state. Bind is loopback-only (127.0.0.1). One global lock serialises pipeline
+runs; a second concurrent run gets HTTP 409. Network content is data, never
+instructions.
 """
 
 import argparse
@@ -32,12 +37,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import provider_monitor as mon  # noqa: E402
 
-STORE_KEY = "routerai-monitor-ui-v1"
-
 _PIPELINE_LOCK = threading.Lock()
 
-# Populated by main(); the handler reads these.
-CONFIG = None
+# Populated by main(); the handler reads this.
 NO_FETCH = False
 
 
@@ -77,8 +79,34 @@ def _stale_script(epoch):
         '})();</script>' % epoch)
 
 
+def _pack_label():
+    """Display name of the active pack (manifest name, id as fallback)."""
+    try:
+        return str(mon.load_manifest().get("name") or mon.active_provider().id)
+    except (OSError, ValueError):
+        return mon.active_provider().id
+
+
 def _db_days():
-    """(sorted days, model count on the latest day) or ([], 0). Cheap DB read."""
+    """(sorted days, model count on the latest day) or ([], 0). Cheap DB read.
+
+    The store is the active pack's: prices.db for routerai, go.db for
+    opencode-go. Each pack previews independently.
+    """
+    if mon.active_provider().id == "opencode-go":
+        con = mon.go_connect()
+        try:
+            days = [row[0] for row in con.execute(
+                "SELECT day FROM go_snapshot ORDER BY day").fetchall()]
+            n = 0
+            if days:
+                row = con.execute(
+                    "SELECT COUNT(*) FROM go_model WHERE day=?",
+                    (days[-1],)).fetchone()
+                n = row[0] if row else 0
+        finally:
+            con.close()
+        return days, n
     con = mon.connect()
     try:
         days = mon.load_all_days(con)
@@ -109,8 +137,19 @@ def _header_block(live_text, days, n_models, warning=False, epoch=None):
     parts.append('<div class="livebar">')
     parts.append('<div class="%s">%s%s</div>' % (cls, live_text, _stale_script(epoch) if epoch else ""))
     parts.append('<div class="banner info">%s</div>' % snap)
+    parts.append('<div class="banner info">pack: %s</div>'
+                 % html.escape(mon.active_provider().id))
     parts.append('<form method="post" action="/refresh" style="display:inline">'
                  '<button type="submit">Refresh</button></form>')
+    for other in sorted(mon.discover_providers()):
+        if other == mon.active_provider().id:
+            continue
+        parts.append('<form method="post" action="/refresh" style="display:inline">'
+                     '<input type="hidden" name="provider" value="%s">'
+                     '<button type="submit" title="Switch the preview to the '
+                     '%s pack">Preview %s</button></form>'
+                     % (html.escape(other, quote=True), html.escape(other),
+                        html.escape(other)))
     parts.append('<form method="post" action="/report" style="display:inline" '
                  "onsubmit=\"return confirm('Report will record today\\'s prices to the DB "
                  "and write report.md, charts.html and the overrides file. Continue?')\">"
@@ -128,7 +167,7 @@ def _header_block(live_text, days, n_models, warning=False, epoch=None):
 
 def _render_live():
     """Build a page for GET /. Returns (status, html_text)."""
-    cfg = CONFIG
+    cfg = mon.load_config()
     days, n_models = _db_days()
 
     if NO_FETCH:
@@ -193,6 +232,37 @@ def _render_live():
         _PIPELINE_LOCK.release()
 
 
+def _render_go():
+    """Build a page for GET / from the opencode-go pack. Returns (status, html).
+
+    The go pack previews offline from go.db — its prices are subscription
+    allowances, so there is no live-fetch render; Report re-fetches the
+    catalogue and rewrites the pack's artefacts.
+    """
+    manifest = mon.load_manifest()
+    days, n_models = _db_days()
+    if not days:
+        return 503, _error_page(
+            "No snapshot in go.db", days, n_models,
+            "Run `snapshot --provider opencode-go` (or press Report) to fetch "
+            "and record the catalogue.", warning=True)
+    con = mon.go_connect()
+    try:
+        models = mon.go_load_models(con, days[-1])
+    finally:
+        con.close()
+    models_by_id = {m["id"]: m for m in models}
+    pools = mon.go_load_pools()
+    complete, _partial = mon.go_split_pools(pools, models_by_id, manifest)
+    provenance = mon.go_provenance_text(manifest, days[-1])
+    payload = mon.go_chart_payload(manifest, days[-1], models, complete,
+                                   models_by_id, provenance)
+    doc = mon.go_charts_html(payload)
+    banner = _header_block("OpenCode Go pack — rendered offline from go.db",
+                           days, n_models)
+    return 200, _splice_header(doc, banner)
+
+
 def _splice_header(doc, banner):
     """The template carries exactly one `__HEADER__`-derived blank line position.
 
@@ -216,15 +286,17 @@ def _error_page(title, days, n_models, detail, warning=False, tb=None):
     tb_html = ""
     if tb:
         tb_html = "<pre>%s</pre>" % html.escape(tb)
+    label = html.escape(_pack_label())
     return (
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-        "<title>RouterAI preview — %s</title>"
+        "<title>%s preview — %s</title>"
         "<style>body{font-family:Segoe UI,Arial,sans-serif;margin:24px;background:#fafafa;color:#222}"
         "pre{background:#fff;border:1px solid #ddd;padding:10px;overflow:auto;font-size:12px}"
         ".banner{background:#ffcc00;border:1px solid #b8860b;color:#5a3e00;font-weight:bold;"
         "font-size:12px;padding:4px 8px;border-radius:4px;display:inline-block;margin:2px}</style>"
-        "</head><body><h1>RouterAI preview</h1>%s<p>%s</p>%s</body></html>"
-        % (html.escape(title), banner, html.escape(detail or ""), tb_html)
+        "</head><body><h1>%s preview</h1>%s<p>%s</p>%s</body></html>"
+        % (label, html.escape(title), label, banner,
+           html.escape(detail or ""), tb_html)
     ).encode("utf-8")
 
 
@@ -236,16 +308,28 @@ def _backup(path):
 
 
 def _run_report():
-    """snapshot + report + chart under the lock. Returns (status, message)."""
+    """snapshot + report (+ chart, routerai only) under the lock.
+
+    Returns (status, message). The run targets the ACTIVE pack: its store,
+    its report directory, its overrides file. The go pack has no separate
+    `chart` command — its report writes charts.html itself.
+    """
     if NO_FETCH:
         return 409, "report needs network; server started with --no-fetch"
     if not _PIPELINE_LOCK.acquire(blocking=False):
         return 409, "a run is already in progress"
     try:
-        cfg = CONFIG
+        pack = mon.active_provider()
         today = datetime.datetime.now(tz=mon.UTC).date().isoformat()
-        reports_dir = mon.REPORTS_DIR / today
-        overrides_path = mon.OVERRIDES_DIR / cfg["overrides_filename"]
+        if pack.id == "opencode-go":
+            manifest = mon.load_manifest(pack)
+            overrides_name = manifest.get("overrides_filename",
+                                          mon.GO_OVERRIDES_FILENAME)
+        else:
+            cfg = mon.load_config()
+            overrides_name = cfg["overrides_filename"]
+        reports_dir = pack.reports / today
+        overrides_path = pack.overrides / overrides_name
         # Snapshot writes today's day; back up its artefacts before they change.
         _backup(reports_dir / "report.md")
         _backup(reports_dir / "charts.html")
@@ -257,14 +341,35 @@ def _run_report():
             # report exits 1 by design (a selected model's price changed); 2 = no DB.
             if rc not in (0, 1):
                 return 500, "report failed with exit code %s" % rc
-            crc = mon.cmd_chart(SimpleNamespace())
-            if crc not in (0, 1):
-                return 500, "chart failed with exit code %s" % crc
-        except Exception as exc:
+            if pack.id != "opencode-go":
+                crc = mon.cmd_chart(SimpleNamespace())
+                if crc not in (0, 1):
+                    return 500, "chart failed with exit code %s" % crc
+        except Exception as exc:  # noqa: BLE001
             return 500, "%s: %s\n%s" % (type(exc).__name__, exc, traceback.format_exc())
         return 204, "ok"
     finally:
         _PIPELINE_LOCK.release()
+
+
+def _provider_from_body(body):
+    """Provider id from a POST body: {"provider": "<id>"} or form-encoded.
+
+    None when the body is empty (plain refresh of the active pack); "" when a
+    body is present but names no provider — the caller resolves and refuses.
+    """
+    if not body.strip():
+        return None
+    text = body.decode("utf-8", "replace").strip()
+    try:
+        doc = json.loads(text)
+        if isinstance(doc, dict) and doc.get("provider"):
+            return str(doc["provider"])
+        return ""
+    except ValueError:
+        pass
+    values = (urllib.parse.parse_qs(text).get("provider") or [])
+    return str(values[0]) if values else ""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -307,7 +412,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(204, b"")
             return
         if path == "/":
-            status, body = _render_live()
+            if mon.active_provider().id == "opencode-go":
+                status, body = _render_go()
+            else:
+                status, body = _render_live()
             self._send(status, body)
             return
         self._send(404, _error_page("404 Not Found", [], 0,
@@ -318,11 +426,21 @@ class Handler(BaseHTTPRequestHandler):
         self._safe(self._handle_post, path)
 
     def _handle_post(self, path):
-        # Drain any request body so keep-alive stays sane.
+        # Read the body: /refresh uses it to name a provider pack; every other
+        # route just drains it so keep-alive stays sane.
         length = int(self.headers.get("Content-Length") or 0)
-        if length:
-            self.rfile.read(length)
+        body = self.rfile.read(length) if length else b""
         if path == "/refresh":
+            provider = _provider_from_body(body)
+            if provider is None:
+                self._send(303, b"", extra={"Location": "/"})
+                return
+            paths, error = mon.resolve_provider(provider)
+            if paths is None:
+                self._send(400, _error_page("Unknown provider", [], 0, error,
+                                            warning=True))
+                return
+            mon.set_active_provider(paths.id, paths.dir)
             self._send(303, b"", extra={"Location": "/"})
             return
         if path == "/report":
@@ -343,10 +461,15 @@ class Handler(BaseHTTPRequestHandler):
 def build_parser():
     p = argparse.ArgumentParser(
         prog="preview_server.py",
-        description="Serve a live in-memory RouterAI price chart (loopback only) with "
-                    "Refresh (ephemeral) and Report (snapshot+report+chart) controls.",
+        description="Serve a live in-memory provider-monitor chart (loopback only) "
+                    "with Refresh (ephemeral; a body naming a provider switches "
+                    "packs) and Report (snapshot+report+chart) controls.",
     )
     p.add_argument("--port", type=int, default=8765, help="port to bind (default 8765)")
+    p.add_argument("--provider", default="routerai", metavar="ID",
+                   help="provider pack to preview first: providers/<id>/ with a "
+                        "manifest.json (default: %(default)s). At runtime, "
+                        "POST /refresh with {\"provider\": \"<id>\"} switches packs.")
     p.add_argument("--no-open", action="store_true", help="do not open a browser")
     p.add_argument("--no-fetch", action="store_true",
                    help="DB-only render; disable live fetch and /report (no network)")
@@ -354,15 +477,20 @@ def build_parser():
 
 
 def main(argv=None):
-    global CONFIG, NO_FETCH
+    global NO_FETCH
     args = build_parser().parse_args(argv)
-    CONFIG = mon.load_config()
     NO_FETCH = args.no_fetch
+    paths, error = mon.resolve_provider(args.provider)
+    if paths is None:
+        sys.stderr.write("error: %s\n" % error)
+        return 2
+    mon.set_active_provider(paths.id, paths.dir)
 
+    # Loopback only: the preview is for this machine, never the network.
     host = "127.0.0.1"
     url = "http://%s:%d/" % (host, args.port)
     httpd = ThreadingHTTPServer((host, args.port), Handler)
-    print("preview server: %s" % url)
+    print("preview server: %s (pack: %s)" % (url, paths.id))
     if args.no_fetch:
         print("  live fetch disabled (--no-fetch); Report will return 409")
     if not args.no_open:
