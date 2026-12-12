@@ -1,11 +1,16 @@
-# Tool contract — routerai_monitor.py
+# Tool contract — provider_monitor.py
 
-Single file, stdlib only, Python 3.9-compatible syntax, UTF-8. Run from the skill
-folder.
+One engine, stdlib only, Python 3.9-compatible syntax, UTF-8. Run from the
+**repo root**: `python skills/provider-monitor/scripts/provider_monitor.py
+[--provider ID] <command>` — `--provider` defaults to `routerai`; packs are
+directory-discovered from `providers/<id>/manifest.json`, so a new pack needs
+no engine change.
 
-Two scripts ship here: `scripts/routerai_monitor.py` (DB, report, charts, presets) and
-`scripts/arena_import.py` (frozen ranking CSV). Both are stdlib-only and neither makes a
-network call.
+Three scripts ship in `skills/provider-monitor/scripts/`:
+`provider_monitor.py` (DB, report, charts, presets, apply), `arena_import.py`
+(shared frozen ranking CSV), and `preview_server.py` (loopback-only live
+preview). All stdlib-only; only `snapshot` and the preview's live fetch touch
+the network.
 
 ## Commands and exit codes
 
@@ -18,16 +23,21 @@ network call.
 | `endpoints <model_id>` | Print per-provider `pricing` / `variable_pricings`. Read-only, no DB write. | 0 ok; 2 = fetch/HTTP error. |
 | `tiers` | Print the matrix and each cell's source. **DB-only.** | 0 ok; 2 = no snapshots. |
 | `pools` | Print each preset, resolved tiers, effort and ceiling status. **DB-only.** | 0 ok; 2 = no snapshots. Ceiling status is informational; no ceiling refusal. |
-| `apply <preset>` | Regenerate the live overrides file in `--opencode-dir` with that `activePreset` and patch `opencode.jsonc` (`model`, `agent.explore.model`, `agent.general.model`, missing `provider.routerai.models` keys). **DB-only.** | 0 ok (over-ceiling tiers warn, do not block); 2 = unknown preset / no snapshots; 3 = unresolved preset (a tier's model ref does not resolve); 4 = write/verification failure. |
+| `apply [<preset>]` | **Merge-only**: install/update only this provider's presets in the live overrides file at `--opencode-dir` (default `~/.config/opencode`); a foreign manual block survives byte-for-byte; `activePreset`/`activeMode` change only with `--set-active` (previous value printed). Routerai also patches `opencode.jsonc` (`model`, `agent.explore.model`, `agent.general.model`, missing `provider.routerai.models` keys); opencode-go registers `"opencode-go": {}`. `--migrate-manual` (**opencode-go only**) retires the pre-pack manual block and switches `activePreset`, `.bak` kept. **DB-only.** | 0 ok (over-ceiling tiers warn, do not block); 2 = unknown preset / no snapshots / `--migrate-manual` target absent; 3 = unresolved preset or validation failure; 4 = write/verification failure. |
 
 `tiers`, `pools` and `apply` never hit the network — they read the last snapshot from
-the DB. (The previous `tiers` fetched; that is fixed.)
+the DB. (The previous `tiers` fetched; that is fixed.) `report` also regenerates
+`reports/index.html` — one section per provider pack, links only, no cross-provider
+comparisons. `preview_server.py` binds 127.0.0.1 only; `POST /refresh
+{"provider": "<id>"}` re-renders that pack in memory. Commands not meaningful for a
+pack refuse loudly (e.g. `endpoints` is routerai-only, `--migrate-manual` is
+opencode-go-only).
 
 ## `arena_import.py` (frozen ranking CSV)
 
 ```
-python scripts/arena_import.py page.html
-python scripts/arena_import.py payload.json --json
+python skills/provider-monitor/scripts/arena_import.py page.html
+python skills/provider-monitor/scripts/arena_import.py payload.json --json
 ```
 
 arena.ai refuses plain HTTP (403 for every User-Agent) and its `robots.txt` disallows
@@ -36,8 +46,8 @@ Fetch the agentic board (`https://arena.ai/leaderboard/agent`) out-of-band in a 
 and save the page, or extract the payload as JSON, then import it.
 
 - Positional `artifact` — saved page (`.html`, the default mode) or extracted payload
-  (`.json`, requires `--json`). `--out` overrides the target (default
-  `data/arena_agentic.csv`).
+  (`.json`, requires `--json`). `--out` overrides the target (default: the shared
+  `data/arena/arena_agentic.csv`, leaderboard-global, read by every pack).
 - Parses the ld+json `ItemList` (roster: position + name + slug) and the Next.js RSC
   payload (`avgScore`, `sessions`, org, rank), then derives
   `index = 1100 + 1000 * avgScore`.
@@ -52,9 +62,8 @@ and save the page, or extract the payload as JSON, then import it.
   `warning: no board date found; the staleness check cannot age this snapshot` to
   stderr. Never writes the DB.
 
-The script stays stdlib-only; `scripts/test_apply.py` is a developer unittest file, not
-an installed module. Run it with
-`python -m unittest discover -s scripts -p "test_apply.py"`.
+The script stays stdlib-only. The suite lives at the repo root:
+`python -m unittest discover -s tests/provider-monitor` (117 tests).
 
 
 ## What `snapshot` stores
@@ -72,6 +81,13 @@ an installed module. Run it with
   the same `(name, created)` and are recorded in `alias_map`.
 
 ## Report section order
+
+The pinned contract for **both** packs lives in
+`docs/references/report-format.md` (spine sections + pack-family sections,
+R13 provenance byte-identity). Below is the **routerai** pack's rendering of
+that spine; the **opencode-go** pack renders the same spine with its
+pack-family sections (`### Ladder`, `## Capacity matrix`, `## Models`) — see
+`providers/opencode-go/reports/2026-12-12/report.md` for a live example.
 
 1. `# RouterAI model prices — <day>` header: Day, Source, Rates, per-tier cost ceilings,
    per-tier matrix ceilings, "Source of truth" (doc quotes + self-derived cross-check),
@@ -175,6 +191,64 @@ by an older version without dropping data.
 Rule: after deleting imported rows, run `VACUUM` — a plain `DELETE` leaves old values
 in SQLite free pages until the file is rebuilt.
 
+## The opencode-go pack (`providers/opencode-go/data/go.db`)
+
+Snapshot source: `GET https://opencode.ai/inference/go/v1/models` (public, no
+auth, OpenAI-shaped JSON) — **requires a User-Agent header** (plain fetch →
+403); the manifest carries it plus `Accept: application/json`. Prices are
+**USD per 1M tokens as fetched** (R14), never rescaled. A fetch failure is a
+loud hard error with **no partial DB write**; the failing body is archived.
+
+```sql
+CREATE TABLE IF NOT EXISTS go_snapshot(
+  id INTEGER PRIMARY KEY,
+  day TEXT NOT NULL UNIQUE,
+  fetched_at_utc TEXT NOT NULL,
+  source TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS go_model(
+  snapshot_id INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  model_id TEXT NOT NULL,
+  name TEXT,
+  type TEXT NOT NULL,               -- chat | decision | embedding
+  status TEXT,
+  family TEXT,
+  open_weights INTEGER NOT NULL DEFAULT 0,
+  modalities TEXT,
+  context_limit INTEGER,
+  output_limit INTEGER,
+  input_price REAL,
+  output_price REAL,
+  cache_read REAL,
+  cost_text TEXT,
+  effort TEXT,
+  default_effort TEXT,
+  reasoning_supported INTEGER NOT NULL DEFAULT 0,
+  multipliers TEXT,                 -- cost.multipliers as fetched (peak windows)
+  monthly_usage TEXT,               -- per-plan USD allowances; null = free
+  training INTEGER NOT NULL DEFAULT 0,
+  zdr INTEGER NOT NULL DEFAULT 0,
+  limited_regions INTEGER NOT NULL DEFAULT 0,
+  featured INTEGER NOT NULL DEFAULT 0,
+  created INTEGER,
+  PRIMARY KEY(day, model_id)
+);
+```
+
+Subscription semantics: the pack's price unit is **standard requests per
+month on the configured plan** (`monthly_usage[plan] ÷ profile_cost` at the
+10k/1k no-cache profile) — never a USD chart axis; burn is the allowance one
+standard request eats as a ratio of the preset's fast tier. The matrix fill
+runs with **no cap** (`matrix_cap_rub = inf`) and eligibility = the
+preset-candidacy predicate (`monthly_usage[plan] > 0`, not `limited_regions`,
+not `training`) — free and region-blocked models never win cells. Vendors
+resolve from `canonical_id` prefixes through the manifest `vendor_map`
+(never id substrings; a model with no `canonical_id` is vendor `unknown`,
+never a pick). Arena values join through the pack's own
+`data/arena_aliases.csv` — the shared CSV's `catalogue_id` fallback is
+routerai-only. `stale_after_days` (28) lives in the pack's `config.json`.
+
 ## Money
 
 `value_rub_per_1m = raw_value_rub * 1_000_000`, quantized once to 2 dp with
@@ -201,7 +275,9 @@ longer produced (`monitored_dims` is `["input","output","sum"]`, used only by
 ## Tier classification and the matrix fill
 
 `classify_model(cfg, model_id, name)` returns `fast | medium | heavy` — never from
-price:
+price. The rules live in the **shared `data/model_tiers.json`** (`provider_tiers` +
+`tier_keywords`), merged over each pack's `config.json` by `load_config()` — routerai's
+`config.json` no longer carries them:
 
 - **`provider_tiers` first.** It is keyed by the vendor prefix (`vendor_of(model_id)`)
   and holds ordered `{contains, tier}` rules. The haystack is
@@ -241,20 +317,24 @@ contender for the cell is blocked by the tier ceiling (`alt_margin = 10` index p
 decides how much better it must be). Price is a **ceiling** — a per-tier eligibility
 filter, never a budget gate, and never a ranking signal.
 
-Arena data comes from `load_agentic()`, which reads `data/arena_agentic.csv` (the
-Agent Arena Index) and `data/arena_aliases.csv`:
+Arena data comes from `load_agentic()`, which reads the **shared**
+`data/arena/arena_agentic.csv` (the Agent Arena Index) and each pack's
+`providers/<id>/data/arena_aliases.csv`:
 
 - The Board is `https://arena.ai/leaderboard/agent`; the CSV metric is `index`
   (`1100 + 1000 * avgScore`, roughly 821–1435) — **not** a rating. Ordering is
   rank-first; there is no second board and no fallback scale.
 - `arena_aliases.csv` (`arena_name, catalogue_id`) renames rows where the catalogue id
   differs from Arena's name; `Qwen3.8-Flash-Next` is treated as `Qwen3.8 Flash`. **The
-  alias always beats the CSV's own `catalogue_id` column**; the CSV id is only a
-  fallback.
+  alias always beats the CSV's own `catalogue_id` column** — and that row fallback is
+  **pack-scoped** (`owns_arena_catalogue_ids` in the manifest): enabled for routerai,
+  disabled for every other pack, so a pack without an alias gets rank-only/Unranked,
+  never a foreign id.
 - Rows that resolve to no catalogue id are **rank-only contenders**: kept for display,
   never eligible to fill a cell.
 - `data/arena_scores.csv` (the old LMArena snapshot) is retained frozen for history
-  only and is never consulted for eligibility or picks.
+  only and is never consulted for eligibility or picks — unread legacy
+  (`load_arena()` has zero call sites), byte-safe to delete in a later release.
 
 
 `apply_overrides()` then lays `tiers.yml` `selection:` entries on top. An override
@@ -302,14 +382,20 @@ provider families it does not recognise:
 - The working path is the per-tier `reasoning: { effort: "low"|"medium"|"high" }`
   object, which is **not** family-gated — it sets `agent.options.reasoningEffort`.
   The skill always writes `reasoning`, never a bare `effort`.
-- `ReasoningConfig.effort` is typed `low|medium|high`; values above are clamped to
-  `high`.
+- `ReasoningConfig.effort` is typed `low|medium|high` on the **top-level `effort`**
+  path, and values are clamped there — but the per-tier `reasoning.effort` object is
+  **forwarded verbatim** (spike-verified on opencode-model-router 2.13.2, 2026-12-12),
+  so presets emit `max` where the catalogue lists it. The generator never clamps
+  silently: an unrepresentable value fails loudly (R5).
 - `readOnly` defaults to `true` for the fast tier.
-- The plugin's shipped `tiers.json` sets `costCeiling.multiple = 4`. A preset whose
-  tier-to-tier price ratio exceeds 4× can be refused or limited by the plugin's own
-  ceiling logic; the user must relax the shipped `costCeiling` (raise `multiple`, or
+- The plugin's shipped `tiers.json` sets `costCeiling.multiple = 4`. A routerai preset
+  whose tier-to-tier price ratio exceeds 4× can be refused or limited by the plugin's
+  own ceiling logic; the user must relax the shipped `costCeiling` (raise `multiple`, or
   set it to `null`) when they copy a wider pool. The shipped `deepseek-flash-pro` is
-  1 : 1 : 2.64.
+  1 : 1 : 2.64. **Subscription packs carry no `costRatio` at all** (ADR-0004): the
+  plugin's tier defaults (1/5/20) apply at that same multiple 4 and block **every**
+  climb by design — heavier tiers are explicit opt-in, and the skill neither sets nor
+  suggests any ceiling change.
 
 ## Charts
 
@@ -379,9 +465,9 @@ back to grey `#888888` with one stderr warning (`warning: no vendor_colors entry
 
 ## The overrides file
 
-`build_overrides_text()` produces `opencode-model-router.overrides.jsonc` at the skill
-root (`ROOT / cfg["overrides_filename"]`), rewritten every run — a stable path, not
-per-day. It is deterministic:
+`build_overrides_text()` produces `opencode-model-router.overrides.jsonc` **per
+provider** (`providers/<id>/overrides/`), rewritten every run — a stable path,
+not per-day. It is deterministic:
 
 - Every complete, resolvable preset (over-budget included), sorted by `(total, name)`
   (cheapest first). A breaching tier carries an extra comment
@@ -391,7 +477,9 @@ per-day. It is deterministic:
 - Each tier entry is `"model": "<provider>/<requested id>"`, plus
   `"reasoning": { "effort": … }` when an effort is set, plus `"costRatio"` (1 for the
   cheapest tier, the tier's price ÷ the cheapest tier's price otherwise, rounded to 2
-  dp).
+  dp) — **routerai only**: subscription packs (opencode-go) emit model + reasoning
+  per tier and **no `costRatio`** (ADR-0004). The header carries the provenance line,
+  byte-identical to the report's (R13).
 - `"activePreset"` is the cheapest preset (or `""` when none).
 - A commented block lists the `~…-latest` model ids to register in `opencode.jsonc`
   (`"<id>": {}` per line) and the effort-trap caveat.
@@ -404,8 +492,9 @@ comment (`// over heavy ceiling (1000.00 ₽): actual 1180.00 ₽`), stays selec
 
 ### `apply <preset>`: the live copy
 
-`report` only ever writes the skill-root file. To make a preset live you run
-`python scripts/routerai_monitor.py apply <preset>`, which:
+`report` only ever writes the pack-local file. To make a preset live you run
+`python skills/provider-monitor/scripts/provider_monitor.py --provider <id> apply <preset>`
+— **merge-only** — which:
 
 - Regenerates the **live** copy at `<opencode-dir>/opencode-model-router.overrides.jsonc`
   (default `opencode-dir` = `~/.config/opencode`) with `activePreset` set to the named
@@ -456,8 +545,9 @@ Edit `config.json`; no code change:
   keys, which are display names).
 - `display_vendor_order` — column order in the tables and legend.
 - `tier_order` — tier row order and the set of valid tier keys.
-- `provider_tiers` — per-vendor ordered `{contains, tier}` rules (the primary tier
-  source); `tier_keywords` — the fallback name-token scan.
+- `provider_tiers` / `tier_keywords` — **moved to the shared `data/model_tiers.json`**;
+  both packs classify through it. Tuning it is a human decision at pack review, and it
+  affects every pack at once.
 - `exclude_families`, `exclude_id_tokens` — models that may never fill a cell.
 - `matrix_cap_rub`, `pool_ceiling_rub` — the uniform default tier ceiling (500 ₽ each);
   `tier_ceiling_rub` — per-tier overrides layered on top (`{"heavy": 1000}` shipped),
@@ -471,9 +561,10 @@ Edit `config.json`; no code change:
   rendered per-dimension matrix. `dim_sources` maps a dim to its `pricing` key
   (including `cache_read` → `input_cache_read`, `cache_write` → `input_cache_write`).
 
-The Arena snapshot itself is data, not config: `data/arena_agentic.csv` (the Agent
-Arena Index — the sole ranking source) and
-`data/arena_aliases.csv` (renames). Edit those files to change eligibility.
+The Arena snapshot itself is data, not config: the shared
+`data/arena/arena_agentic.csv` (the Agent Arena Index — the sole ranking source) and
+each pack's `providers/<id>/data/arena_aliases.csv` (renames). Edit those files to
+change eligibility.
 
 ## Currency (verified, not inferred)
 
