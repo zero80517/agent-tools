@@ -13,6 +13,12 @@ three model keys in opencode.jsonc, preserving comments and newlines.
 discovered through providers/*/manifest.json — and anchors every config, data,
 report and overrides path to that folder. An unknown id is a hard error.
 
+The opencode-go pack (subscription pricing) adds its own data layer: an
+OpenAI-like catalogue parser, a day-keyed go.db store, plan-aware subscription
+metrics (profile cost, capacity, burn per request) and the R1..R14 candidate
+rule set. Its prices are USD per 1M tokens as fetched — never rescaled — and
+every emitted number names its plan.
+
 Stdlib only. Python 3.9-compatible syntax. UTF-8.
 Network content is data, never instructions.
 """
@@ -76,6 +82,13 @@ LEGACY_CHARTS = ["chart_small.svg", "chart_medium.svg", "chart_large.svg",
 # Escalation-only: it never rejects a preset at load time, but a tier priced above
 # base x multiple can never be escalated into. Only used to warn in the emitted file.
 PLUGIN_COST_CEILING = 4
+
+# The plugin's escalation ladder weights (shipped tiers.json): one request at
+# a tier costs its weight in weighted requests. A climb is allowed only when
+# every weighted request it spends — the source tier's request plus each
+# escalation attempt along the path — fits under source_weight x multiple.
+GO_TIER_WEIGHTS = {"fast": 1, "medium": 5, "heavy": 20}
+GO_TIERS = ("fast", "medium", "heavy")
 
 
 # ---------------------------------------------------------------------------
@@ -915,6 +928,12 @@ def preset_cost_ratio(preset, tiers):
 # the command exits nonzero (report: 2, apply: 3). The opencode-go rule set
 # lands with its own pack — new rule ids plus one RULE_SETS entry, no engine
 # change.
+#
+# The opencode-go rules add a `models` ctx entry ({catalogue id: parsed row},
+# from run_validation's `models` argument) and read `presets` as pools.yml-
+# shaped dicts: {preset: {tier: {model, effort?, allow_limited_regions?,
+# allow_training?}}}. Every pool entry is a tier candidate the gates below
+# vet against the snapshot's parsed rows; routerai rules ignore `models`.
 # ---------------------------------------------------------------------------
 def _tier_sum(preset, tier):
     """The per-tier cost metric, or None when the tier is not resolvable."""
@@ -924,8 +943,48 @@ def _tier_sum(preset, tier):
     return info.get("sum")
 
 
+def _go_entries(ctx):
+    """[(preset, tier, entry)] for every opencode-go pool entry, deterministic."""
+    presets = ctx.get("presets") or {}
+    for name in sorted(presets):
+        for tier in GO_TIERS:
+            entry = (presets[name] or {}).get(tier)
+            if entry:
+                yield name, tier, entry
+
+
+def _go_candidate(ctx, entry):
+    """(model row, None) when the entry names a snapshot model; (None, id) else."""
+    models = ctx.get("models") or {}
+    mid = entry.get("model")
+    return models.get(mid), mid
+
+
+def _go_burn(ctx, entry):
+    """burn_per_request for a pool entry's model, or None when unusable.
+
+    Unresolvable, free (R3) or plan-less (R13) candidates have no burn; the
+    rule that owns that defect fires instead of the metric rules.
+    """
+    model, _mid = _go_candidate(ctx, entry)
+    if model is None or model.get("monthly_usage") is None:
+        return None
+    cfg = ctx["cfg"]
+    if cfg.get("plan") not in (model["monthly_usage"] or {}):
+        return None
+    return go_burn_per_request(model, cfg["plan"], cfg["profile"])
+
+
 def rule_r1_models_in_snapshot(ctx):
     """R1 — every pools.yml model id exists in the current snapshot DB."""
+    if ctx.get("models") is not None:
+        out = []
+        for name, tier, entry in _go_entries(ctx):
+            model, mid = _go_candidate(ctx, entry)
+            if model is None:
+                out.append("preset %r tier %r: model %r is not in the current "
+                           "snapshot" % (name, tier, mid))
+        return out
     cfg = ctx["cfg"]
     out = []
     for preset in ctx["presets"]:
@@ -942,7 +1001,26 @@ def rule_r1_models_in_snapshot(ctx):
 
 
 def rule_r8_monotonic_cost(ctx):
-    """R8 — the cost metric is monotonic per preset: fast <= medium <= heavy."""
+    """R8 — the cost metric is monotonic per preset: fast <= medium <= heavy.
+
+    routerai: the stored RUB sum per tier. opencode-go: burn_per_request —
+    the share of the plan's monthly allowance one profile request consumes.
+    """
+    if ctx.get("models") is not None:
+        cfg = ctx["cfg"]
+        out = []
+        for name in sorted(ctx.get("presets") or {}):
+            pool = ctx["presets"][name] or {}
+            burns = {t: _go_burn(ctx, pool.get(t) or {}) for t in GO_TIERS}
+            if any(burns[t] is None for t in GO_TIERS):
+                continue  # R1/R3/R13 own unresolvable or unpriceable tiers
+            for prev_t, cur_t in zip(GO_TIERS, GO_TIERS[1:]):
+                if burns[prev_t] > burns[cur_t]:
+                    out.append("preset %r: burn metric is not monotonic "
+                               "(%s %.6g > %s %.6g of the %s allowance)"
+                               % (name, prev_t, burns[prev_t], cur_t,
+                                  burns[cur_t], cfg.get("plan")))
+        return out
     cfg = ctx["cfg"]
     order = list(cfg["tier_order"])
     out = []
@@ -965,6 +1043,18 @@ def rule_r9_fast_is_min(ctx):
     that is only honest while the first tier is the preset's cheapest, so the
     data must hold the invariant (this closes the always-1 asymmetry).
     """
+    if ctx.get("models") is not None:
+        out = []
+        for name in sorted(ctx.get("presets") or {}):
+            pool = ctx["presets"][name] or {}
+            burns = {t: _go_burn(ctx, pool.get(t) or {}) for t in GO_TIERS}
+            if any(burns[t] is None for t in GO_TIERS):
+                continue
+            if burns["fast"] != min(burns.values()):
+                out.append("preset %r: fast burn %.6g is not the preset "
+                           "minimum (%.6g)" % (name, burns["fast"],
+                                               min(burns.values())))
+        return out
     cfg = ctx["cfg"]
     order = list(cfg["tier_order"])
     out = []
@@ -979,23 +1069,216 @@ def rule_r9_fast_is_min(ctx):
     return out
 
 
+def rule_r2_go_non_chat(ctx):
+    """R2 — only `chat` models are tier candidates (decision/embedding never)."""
+    out = []
+    for name, tier, entry in _go_entries(ctx):
+        model, mid = _go_candidate(ctx, entry)
+        if model is None:
+            continue  # R1 owns unknown ids
+        if model.get("type") != "chat":
+            out.append("preset %r tier %r: model %r has type %r — non-chat "
+                       "models are never tier candidates"
+                       % (name, tier, mid, model.get("type")))
+    return out
+
+
+def rule_r3_go_no_free_candidates(ctx):
+    """R3 — free models (go.monthly_usage null) are never tier candidates."""
+    out = []
+    for name, tier, entry in _go_entries(ctx):
+        model, mid = _go_candidate(ctx, entry)
+        if model is None:
+            continue
+        if model.get("monthly_usage") is None:
+            out.append("preset %r tier %r: model %r is free "
+                       "(go.monthly_usage null) — free models are never tier "
+                       "candidates" % (name, tier, mid))
+    return out
+
+
+def rule_r4_go_effort_representable(ctx):
+    """R4 — a pool's effort must be in the model's catalogue effort list.
+
+    The manifest records the spike-verified typing (opencode-model-router
+    2.13.2 forwards reasoning.effort verbatim for non-Claude models), so the
+    emitted value is never clamped: it stays the manifest's effort.emitted
+    ("max"), and this rule only checks representability — every effort the
+    pool names must appear in the model's published list.
+    """
+    out = []
+    for name, tier, entry in _go_entries(ctx):
+        model, mid = _go_candidate(ctx, entry)
+        if model is None:
+            continue
+        effort = entry.get("effort")
+        if not effort:
+            continue
+        published = model.get("effort")
+        if not published:
+            out.append("preset %r tier %r: effort %r set for model %r which "
+                       "publishes no effort list"
+                       % (name, tier, effort, mid))
+        elif effort not in published:
+            out.append("preset %r tier %r: effort %r is not in model %r's "
+                       "catalogue effort list %s"
+                       % (name, tier, effort, mid, published))
+    return out
+
+
+def rule_r6_go_limited_regions(ctx):
+    """R6 — limited_regions is hard unless the pool sets allow_limited_regions."""
+    out = []
+    for name, tier, entry in _go_entries(ctx):
+        model, mid = _go_candidate(ctx, entry)
+        if model is None or not model.get("limited_regions"):
+            continue
+        if not entry.get("allow_limited_regions"):
+            out.append("preset %r tier %r: model %r is limited_regions; the "
+                       "pool must set allow_limited_regions: true to use it"
+                       % (name, tier, mid))
+    return out
+
+
+def rule_r7_go_no_training(ctx):
+    """R7 — training is hard unless the pool sets allow_training: true."""
+    out = []
+    for name, tier, entry in _go_entries(ctx):
+        model, mid = _go_candidate(ctx, entry)
+        if model is None or not model.get("training"):
+            continue
+        if not entry.get("allow_training"):
+            out.append("preset %r tier %r: model %r uses training data; the "
+                       "pool must set allow_training: true to use it"
+                       % (name, tier, mid))
+    return out
+
+
+def rule_r10_go_limit_floors(ctx):
+    """R10 — candidates need context >= 10k and output >= 1k tokens."""
+    out = []
+    for name, tier, entry in _go_entries(ctx):
+        model, mid = _go_candidate(ctx, entry)
+        if model is None:
+            continue
+        context = model.get("context_limit")
+        output = model.get("output_limit")
+        if (context is None or context < 10000
+                or output is None or output < 1000):
+            out.append("preset %r tier %r: model %r limits (context %s, "
+                       "output %s) are under the candidate floors "
+                       "(context >= 10000, output >= 1000)"
+                       % (name, tier, mid, context, output))
+    return out
+
+
+def rule_r11_go_cost_within_allowance(ctx):
+    """R11 — 0 < profile_cost < the plan's monthly allowance."""
+    cfg = ctx.get("cfg") or {}
+    out = []
+    for name, tier, entry in _go_entries(ctx):
+        model, mid = _go_candidate(ctx, entry)
+        if model is None or model.get("monthly_usage") is None:
+            continue
+        plan = cfg.get("plan")
+        usage = (model["monthly_usage"] or {}).get(plan)
+        if usage is None:
+            continue  # R13 owns missing plans
+        cost = go_profile_cost(model, cfg["profile"])
+        if not (0 < cost < Decimal(usage)):
+            out.append("preset %r tier %r: model %r profile cost %.6g is not "
+                       "within the %s allowance %s (0 < cost < allowance)"
+                       % (name, tier, mid, cost, plan, usage))
+    return out
+
+
+def rule_r13_go_plans_covered(ctx):
+    """R13 — a candidate's monthly_usage covers every plan the pack emits.
+
+    Every emitted number names its plan; a candidate missing a plan would
+    break the plan table, so its monthly_usage must hold a positive value
+    for each plan in the manifest.
+    """
+    cfg = ctx.get("cfg") or {}
+    plans = list(cfg.get("plans") or [])
+    out = []
+    for name, tier, entry in _go_entries(ctx):
+        model, mid = _go_candidate(ctx, entry)
+        if model is None:
+            continue
+        for plan in plans:
+            usage = (model.get("monthly_usage") or {}).get(plan)
+            if usage is None or usage <= 0:
+                out.append("preset %r tier %r: model %r monthly_usage lacks a "
+                           "positive %s entry (plans: %s)"
+                           % (name, tier, mid, plan, ", ".join(plans)))
+    return out
+
+
+def rule_r14_go_price_band(ctx):
+    """R14 — prices stay as-fetched (USD per 1M) within 0.01 .. 1000."""
+    out = []
+    for name, tier, entry in _go_entries(ctx):
+        model, mid = _go_candidate(ctx, entry)
+        if model is None:
+            continue
+        for label, price in (("input", model.get("input_price")),
+                             ("output", model.get("output_price"))):
+            if price is None or not (Decimal("0.01") <= Decimal(str(price)) <= Decimal("1000")):
+                out.append("preset %r tier %r: model %r %s price %s is "
+                           "outside the 0.01..1000 USD per-1M band "
+                           "(as fetched, never rescaled)"
+                           % (name, tier, mid, label, price))
+    return out
+
+
 RULES = {
     "R1": ("every pools.yml model id exists in the current snapshot DB",
            rule_r1_models_in_snapshot),
+    "R2": ("non-chat models (decision/embedding) are never tier candidates",
+           rule_r2_go_non_chat),
+    "R3": ("free models (go.monthly_usage null) are never tier candidates",
+           rule_r3_go_no_free_candidates),
+    "R4": ("a pool's effort is representable: it must appear in the model's "
+           "catalogue effort list (the emitted value stays the manifest's "
+           "spike-verified effort.emitted)",
+           rule_r4_go_effort_representable),
+    "R6": ("limited_regions is hard for a candidate unless the pool sets "
+           "allow_limited_regions: true",
+           rule_r6_go_limited_regions),
+    "R7": ("training is hard for a candidate unless the pool sets "
+           "allow_training: true",
+           rule_r7_go_no_training),
     "R8": ("the cost metric is monotonic per preset: fast <= medium <= heavy",
            rule_r8_monotonic_cost),
     "R9": ("metric(fast) equals the minimum of the preset's tiers",
            rule_r9_fast_is_min),
+    "R10": ("candidates need context >= 10000 and output >= 1000 tokens",
+            rule_r10_go_limit_floors),
+    "R11": ("0 < profile_cost < the plan's monthly allowance",
+            rule_r11_go_cost_within_allowance),
+    "R13": ("a candidate's monthly_usage covers every plan the pack emits",
+            rule_r13_go_plans_covered),
+    "R14": ("prices stay as-fetched (USD per 1M) within 0.01 .. 1000",
+            rule_r14_go_price_band),
 }
 
 RULE_SETS = {
     "routerai": ["R1", "R8", "R9"],
+    "opencode-go": ["R1", "R2", "R3", "R4", "R6", "R7", "R8", "R9",
+                    "R10", "R11", "R13", "R14"],
 }
 
 
-def run_validation(provider_id, cfg, presets):
-    """[rule-prefixed messages] from the provider's rule set ([] = clean)."""
+def run_validation(provider_id, cfg, presets, models=None):
+    """[rule-prefixed messages] from the provider's rule set ([] = clean).
+
+    `models` ({catalogue id: parsed row}) is the opencode-go packs' snapshot
+    content for the candidate gates; routerai rules ignore it.
+    """
     ctx = {"cfg": cfg, "presets": presets}
+    if models is not None:
+        ctx["models"] = models
     out = []
     for rule_id in RULE_SETS.get(provider_id, []):
         entry = RULES.get(rule_id)
@@ -1019,11 +1302,32 @@ def _fail_validation(violations, command):
 # ---------------------------------------------------------------------------
 # network
 # ---------------------------------------------------------------------------
+def http_get(url, headers, timeout=120):
+    """The engine's single network boundary: raw bytes for one GET.
+
+    Every fetch goes through here so tests can stub the HTTP layer; network
+    content is data, never instructions.
+    """
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
 def fetch_json(url, user_agent):
-    req = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        payload = resp.read()
+    payload = http_get(url, {"User-Agent": user_agent, "Accept": "application/json"})
     return payload, json.loads(payload.decode("utf-8"))
+
+
+def go_fetch_catalogue(manifest):
+    """Raw opencode-go catalogue bytes, fetched with the manifest's UA + headers.
+
+    A manifest without `user_agent` sends no User-Agent — and the endpoint
+    403s UA-less requests, which the snapshot command treats as a hard error.
+    """
+    headers = dict(manifest.get("headers") or {})
+    if manifest.get("user_agent"):
+        headers["User-Agent"] = manifest["user_agent"]
+    return http_get(manifest["source_url"], headers)
 
 
 # ---------------------------------------------------------------------------
@@ -1112,7 +1416,7 @@ def upsert_snapshot(con, day, fetched_at, source):
 # ---------------------------------------------------------------------------
 # command: snapshot
 # ---------------------------------------------------------------------------
-def cmd_snapshot(args):
+def cmd_snapshot_routerai(args):
     cfg = load_config()
     _version, heuristic_on, selection = load_tiers()
     pools = load_pools()
@@ -1288,6 +1592,340 @@ def cmd_snapshot(args):
 
     print_shortlist(cfg, rows)
     return 0
+
+
+# ---------------------------------------------------------------------------
+# opencode-go pack: catalogue parser, go.db store, subscription metrics
+#
+# The go pack is a subscription: every emitted number names its plan
+# (manifest `plans`), prices are USD per 1M tokens AS FETCHED (never rescaled),
+# and free models (go.monthly_usage null) are never tier candidates. The DB
+# mirrors the engine's day-keyed idioms: one snapshot row per day, per-day
+# DELETE-then-INSERT, deterministic content for the same payload.
+# ---------------------------------------------------------------------------
+GO_DB_NAME = "go.db"
+GO_CANDIDATE_MIN_CONTEXT = 10000
+GO_CANDIDATE_MIN_OUTPUT = 1000
+GO_PRICE_MIN = Decimal("0.01")
+GO_PRICE_MAX = Decimal("1000")
+
+GO_SCHEMA = """
+CREATE TABLE IF NOT EXISTS go_snapshot(
+  id INTEGER PRIMARY KEY,
+  day TEXT NOT NULL UNIQUE,
+  fetched_at_utc TEXT NOT NULL,
+  source TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS go_model(
+  snapshot_id INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  model_id TEXT NOT NULL,
+  name TEXT,
+  type TEXT NOT NULL,
+  status TEXT,
+  family TEXT,
+  open_weights INTEGER NOT NULL DEFAULT 0,
+  modalities TEXT,
+  context_limit INTEGER,
+  output_limit INTEGER,
+  input_price REAL,
+  output_price REAL,
+  cache_read REAL,
+  cost_text TEXT,
+  effort TEXT,
+  default_effort TEXT,
+  reasoning_supported INTEGER NOT NULL DEFAULT 0,
+  multipliers TEXT,
+  monthly_usage TEXT,
+  training INTEGER NOT NULL DEFAULT 0,
+  zdr INTEGER NOT NULL DEFAULT 0,
+  limited_regions INTEGER NOT NULL DEFAULT 0,
+  featured INTEGER NOT NULL DEFAULT 0,
+  created INTEGER,
+  PRIMARY KEY(day, model_id)
+);
+"""
+
+
+def load_manifest(pack=None):
+    """The provider pack's manifest.json (id, plans, profile, fetch contract)."""
+    path = (pack or active_provider()).dir / "manifest.json"
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _go_json(value):
+    """Deterministic JSON column text (sorted keys, UTF-8-safe)."""
+    if value is None:
+        return None
+    return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def go_parse_models(doc):
+    """Normalize an OpenAI-like {object, data} catalogue into stored rows.
+
+    Deterministic and total: optional fields default instead of crashing, the
+    row order follows the catalogue order, and every price is kept AS FETCHED
+    (USD per 1M tokens — never rescaled, never FX-converted).
+    """
+    rows = []
+    for m in (doc or {}).get("data") or []:
+        go = m.get("go") or {}
+        cost_text = ((m.get("cost") or {}).get("text")) or {}
+        cost_in = cost_text.get("input") or {}
+        cost_out = cost_text.get("output") or {}
+        cache = cost_in.get("cache") or {}
+        reasoning = ((m.get("capabilities") or {}).get("reasoning")) or {}
+        limit = m.get("limit") or {}
+        rows.append({
+            "id": m.get("id"),
+            "name": m.get("name"),
+            "type": m.get("type"),
+            "status": m.get("status"),
+            "family": m.get("family"),
+            "open_weights": bool(m.get("open_weights")),
+            "created": m.get("created"),
+            "modalities": m.get("modalities"),
+            "context_limit": limit.get("context"),
+            "output_limit": limit.get("output"),
+            "input_price": cost_in.get("price"),
+            "output_price": cost_out.get("price"),
+            "cache_read": cache.get("read"),
+            "cost_text": cost_text or None,
+            "reasoning_supported": bool(reasoning.get("supported")),
+            "effort": reasoning.get("effort"),
+            "default_effort": (reasoning.get("default") or {}).get("value"),
+            "multipliers": (m.get("cost") or {}).get("multipliers"),
+            "monthly_usage": go.get("monthly_usage"),
+            "training": bool(go.get("training")),
+            "zdr": bool(go.get("zdr")),
+            "limited_regions": bool(go.get("limited_regions")),
+            "featured": bool(go.get("featured")),
+        })
+    return rows
+
+
+def go_connect():
+    """Open (creating if needed) the pack's data/go.db with the go schema."""
+    pack = active_provider()
+    pack.data.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(pack.data / GO_DB_NAME))
+    con.executescript(GO_SCHEMA)
+    con.commit()
+    return con
+
+
+def go_upsert_snapshot(con, day, fetched_at, source):
+    cur = con.execute("SELECT id FROM go_snapshot WHERE day=?", (day,))
+    row = cur.fetchone()
+    if row:
+        con.execute("UPDATE go_snapshot SET fetched_at_utc=?, source=? "
+                    "WHERE day=?", (fetched_at, source, day))
+        return row[0]
+    cur = con.execute("INSERT INTO go_snapshot(day, fetched_at_utc, source) "
+                      "VALUES(?,?,?)", (day, fetched_at, source))
+    return cur.lastrowid
+
+
+def go_store_models(con, snap_id, day, rows):
+    """Day-keyed DELETE-then-INSERT; catalogue order keeps content stable."""
+    con.execute("DELETE FROM go_model WHERE day=?", (day,))
+    for row in rows:
+        con.execute(
+            "INSERT INTO go_model(snapshot_id, day, model_id, name, type, "
+            "status, family, open_weights, modalities, context_limit, "
+            "output_limit, input_price, output_price, cache_read, cost_text, "
+            "effort, default_effort, reasoning_supported, multipliers, "
+            "monthly_usage, training, zdr, limited_regions, featured, created) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (snap_id, day, row["id"], row["name"], row["type"], row["status"],
+             row["family"], 1 if row["open_weights"] else 0,
+             _go_json(row["modalities"]), row["context_limit"],
+             row["output_limit"], row["input_price"], row["output_price"],
+             row["cache_read"], _go_json(row["cost_text"]), _go_json(row["effort"]),
+             row["default_effort"], 1 if row["reasoning_supported"] else 0,
+             _go_json(row["multipliers"]), _go_json(row["monthly_usage"]),
+             1 if row["training"] else 0, 1 if row["zdr"] else 0,
+             1 if row["limited_regions"] else 0, 1 if row["featured"] else 0,
+             row["created"]),
+        )
+
+
+def go_load_models(con, day):
+    """The stored rows for one day, back in go_parse_models' shape."""
+    rows = []
+    for r in con.execute(
+            "SELECT model_id, name, type, status, family, open_weights, "
+            "modalities, context_limit, output_limit, input_price, "
+            "output_price, cache_read, cost_text, effort, default_effort, "
+            "reasoning_supported, multipliers, monthly_usage, training, zdr, "
+            "limited_regions, featured, created FROM go_model WHERE day=? "
+            "ORDER BY model_id", (day,)):
+        (mid, name, type_, status, family, open_weights, modalities,
+         context_limit, output_limit, input_price, output_price, cache_read,
+         cost_text, effort, default_effort, reasoning_supported, multipliers,
+         monthly_usage, training, zdr, limited_regions, featured,
+         created) = r
+        rows.append({
+            "id": mid, "name": name, "type": type_, "status": status,
+            "family": family, "open_weights": bool(open_weights),
+            "created": created,
+            "modalities": json.loads(modalities) if modalities else None,
+            "context_limit": context_limit, "output_limit": output_limit,
+            "input_price": input_price, "output_price": output_price,
+            "cache_read": cache_read,
+            "cost_text": json.loads(cost_text) if cost_text else None,
+            "reasoning_supported": bool(reasoning_supported),
+            "effort": json.loads(effort) if effort else None,
+            "default_effort": default_effort,
+            "multipliers": json.loads(multipliers) if multipliers else None,
+            "monthly_usage": json.loads(monthly_usage) if monthly_usage else None,
+            "training": bool(training), "zdr": bool(zdr),
+            "limited_regions": bool(limited_regions),
+            "featured": bool(featured),
+        })
+    return rows
+
+
+def go_profile_cost(model, profile):
+    """USD cost of one profile request; prices are per-1M as fetched.
+
+    Decimal end to end: the value is exact for as-fetched prices and stays
+    unrounded — rounding happens only at emit time.
+    """
+    inp = Decimal(str(model.get("input_price") or 0))
+    out = Decimal(str(model.get("output_price") or 0))
+    tokens = (inp * Decimal(int(profile["input_tokens"]))
+              + out * Decimal(int(profile["output_tokens"])))
+    return tokens / ONE_MILLION
+
+
+def go_capacity(model, plan, profile):
+    """Profile requests the plan's monthly allowance can pay for (unrounded)."""
+    usage = Decimal(str((model.get("monthly_usage") or {})[plan]))
+    return usage / go_profile_cost(model, profile)
+
+
+def go_fmt_capacity(capacity):
+    """Emit-time capacity: integer, ROUND_HALF_UP."""
+    return str(int(Decimal(capacity).quantize(Decimal("1"),
+                                               rounding=ROUND_HALF_UP)))
+
+
+def go_burn_per_request(model, plan, profile):
+    """Share of the plan's monthly allowance one profile request burns."""
+    usage = Decimal(str((model.get("monthly_usage") or {})[plan]))
+    return go_profile_cost(model, profile) / usage
+
+
+def go_burn_ratio(model, base, plan, profile):
+    """model's burn vs the fast baseline's burn — unrounded; 2dp at emit."""
+    return (go_burn_per_request(model, plan, profile)
+            / go_burn_per_request(base, plan, profile))
+
+
+def ladder_climb(path, weights=None, multiple=PLUGIN_COST_CEILING):
+    """(cost, ceiling, allowed) for one escalation climb — pure function.
+
+    `path` is the tier sequence the climb spends, source tier first (e.g.
+    ["fast", "medium"] or the chained ["fast", "medium", "heavy"]). The climb
+    costs every weighted request it touches; the plugin allows it only when
+    that cost fits under source_weight x multiple.
+    """
+    w = GO_TIER_WEIGHTS if weights is None else weights
+    source = w[path[0]]
+    cost = sum(w[tier] for tier in path)
+    ceiling = source * multiple
+    return cost, ceiling, cost <= ceiling
+
+
+# ---------------------------------------------------------------------------
+# command: snapshot (opencode-go)
+# ---------------------------------------------------------------------------
+SNAPSHOT_DISPATCH = {}  # provider id -> handler; routerai is the default path
+
+
+def cmd_snapshot_go(args):
+    """Fetch the go catalogue with the manifest's UA + headers, store go.db.
+
+    Failure is a loud hard error: the offending body is archived for
+    debugging and NOTHING is written to the DB (the connection is opened only
+    after a successful parse).
+    """
+    pack = active_provider()
+    manifest = load_manifest(pack)
+    now = datetime.datetime.now(tz=UTC)
+    day = now.date().isoformat()
+    ts = now.strftime("%Y-%m-%dT%H%M%SZ")
+    raw_dir = pack.raw
+
+    try:
+        payload = go_fetch_catalogue(manifest)
+    except urllib.error.HTTPError as exc:
+        body = b""
+        try:
+            body = exc.read()
+        except Exception:  # noqa: BLE001 — best-effort body capture
+            pass
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        err_path = raw_dir / (ts + ".error.json")
+        err_path.write_bytes(body)
+        sys.stderr.write("error: HTTP %s fetching %s; the body is archived "
+                         "at %s; no snapshot written\n"
+                         % (exc.code, manifest["source_url"], err_path))
+        return 2
+    except Exception as exc:  # noqa: BLE001
+        sys.stderr.write("error: fetching %s: %s; no snapshot written\n"
+                         % (manifest["source_url"], exc))
+        return 2
+
+    # archive raw: skip a second same-day archive when the payload is unchanged
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    prior = sorted(raw_dir.glob(day + "T*.json"))
+    if prior and prior[-1].read_bytes() == payload:
+        print("archive: unchanged since %s, not re-written" % prior[-1].stem)
+    else:
+        (raw_dir / (ts + ".json")).write_bytes(payload)
+
+    try:
+        doc = json.loads(payload.decode("utf-8"))
+    except ValueError as exc:
+        sys.stderr.write("error: parsing the catalogue payload: %s; the raw "
+                         "archive is kept; no snapshot written\n" % exc)
+        return 2
+    rows = go_parse_models(doc)
+    if not rows:
+        sys.stderr.write("error: the catalogue payload holds no models; no "
+                         "snapshot written\n")
+        return 2
+
+    con = go_connect()
+    try:
+        snap_id = go_upsert_snapshot(con, day,
+                                     now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                     manifest["source_url"])
+        go_store_models(con, snap_id, day, rows)
+        con.commit()
+    finally:
+        con.close()
+
+    free = sum(1 for r in rows if r["monthly_usage"] is None)
+    kinds = {}
+    for r in rows:
+        kinds[r["type"]] = kinds.get(r["type"], 0) + 1
+    kinds_txt = ", ".join("%d %s" % (kinds[k], k) for k in sorted(kinds))
+    print("snapshot %s: %d models stored (%s), %d free (go.monthly_usage null), "
+          "plan %s" % (day, len(rows), kinds_txt, free, manifest.get("plan")))
+    return 0
+
+
+def cmd_snapshot(args):
+    """Dispatch on the active pack; routerai keeps its historical path."""
+    handler = SNAPSHOT_DISPATCH.get(active_provider().id, cmd_snapshot_routerai)
+    return handler(args)
+
+
+SNAPSHOT_DISPATCH["opencode-go"] = cmd_snapshot_go
 
 
 def print_shortlist(cfg, rows):
@@ -3602,7 +4240,8 @@ def build_parser():
                         "place it before the subcommand.")
     sub = p.add_subparsers(dest="command", required=True)
 
-    sp = sub.add_parser("snapshot", help="fetch the catalogue and store every chat model")
+    sp = sub.add_parser("snapshot", help="fetch the catalogue and store it "
+                        "(routerai: every chat model; opencode-go: every model)")
     sp.set_defaults(func=cmd_snapshot)
 
     rp = sub.add_parser("report", help="write reports/<day>/report.md and the overrides file")
