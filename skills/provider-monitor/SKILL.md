@@ -70,7 +70,8 @@ python scripts/preview_server.py            # live preview on http://127.0.0.1:8
   `## Selection audit` → `## Overrides file` → `## Data quality`. There are no
   per-dimension matrices any more. Exits **0** normally, **1** when a selected model's
   price changed since the previous snapshot (**by design, not an error**), **2** when
-  the DB has no snapshots. Over-budget presets are warned about, never refused.
+  the DB has no snapshots or preset validation fails (every violation is printed to
+  stderr and no files are written). Over-budget presets are warned about, never refused.
 - `chart` — write the one self-contained `charts.html` into `providers/routerai/reports/<day>/`: the
   per-preset price panels plus two index-vs-price scatter panels (matrix picks; matrix
   picks + the `## Alternatives` models). No standalone SVG file is written. Legacy
@@ -367,8 +368,9 @@ Behaviour:
   mismatch it restores the `.bak` and exits **4**.
 - Exit codes: **0** ok, **2** unknown preset or no snapshots in the DB (`run \`snapshot\`
   first`), **3** unresolved preset (a tier whose model ref does not resolve; each
-  offending tier is printed), **4** write/verification failure. An over-ceiling preset
-  exits **0** with warnings.
+  offending tier is printed) or failed preset validation (the same rule set `report`
+  runs; every violation is printed and no files are written), **4** write/verification
+  failure. An over-ceiling preset exits **0** with warnings.
 
 ### Manual fallback
 
@@ -401,7 +403,7 @@ Other plugin facts to check when you copy the file:
   plugin's own escalation budget, a **separate mechanism** from this skill's per-tier
   price ceilings (cost is advisory here and never blocks). A preset whose tier-to-tier
   price ratio exceeds 4× can be refused or limited by the plugin's own ceiling logic —
-  the shipped `deepseek-flash-pro` is a mild 1 : 1 : 2.64, but a wider pool (say
+  the shipped `routerai-deepseek-flash-pro` is a mild 1 : 1 : 2.64, but a wider pool (say
   1 : 1 : 12) will trip it. Relax the shipped `costCeiling` (raise `multiple`, or set it
   to `null`) in your **plugin** config if you use a wide pool. The overrides file does
   **not** carry an `enforcement` block: the skill never writes one, and `apply` reports

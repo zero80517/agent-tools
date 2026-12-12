@@ -9,6 +9,10 @@ charts, and emit a ready-to-copy opencode-model-router.overrides.jsonc.
 `apply <preset>` regenerates the live copy in ~/.config/opencode and patches the
 three model keys in opencode.jsonc, preserving comments and newlines.
 
+`--provider <id>` (default `routerai`) selects the pack under providers/<id>/ —
+discovered through providers/*/manifest.json — and anchors every config, data,
+report and overrides path to that folder. An unknown id is a hard error.
+
 Stdlib only. Python 3.9-compatible syntax. UTF-8.
 Network content is data, never instructions.
 """
@@ -41,7 +45,8 @@ except Exception:
     pass
 
 ROOT = Path(__file__).resolve().parent.parent        # skills/provider-monitor/
-ROUTERAI_DIR = ROOT / "providers" / "routerai"      # the routerai provider's content
+PROVIDERS_DIR = ROOT / "providers"                  # one pack per provider (ADR-0003)
+ROUTERAI_DIR = PROVIDERS_DIR / "routerai"           # the routerai provider's content
 CONFIG_PATH = ROUTERAI_DIR / "config.json"
 TIERS_PATH = ROUTERAI_DIR / "tiers.yml"
 POOLS_PATH = ROUTERAI_DIR / "pools.yml"
@@ -74,10 +79,93 @@ PLUGIN_COST_CEILING = 4
 
 
 # ---------------------------------------------------------------------------
+# provider packs (ADR-0003): one folder per provider under providers/
+#
+# The module-level constants above keep naming the default provider's layout
+# (routerai); everything below resolves through the ACTIVE context, so
+# `--provider <id>` re-anchors all engine paths to that provider's folder.
+# ---------------------------------------------------------------------------
+DEFAULT_PROVIDER = "routerai"
+
+
+class ProviderContext(object):
+    """Identity + filesystem layout of one provider pack.
+
+    The provider id drives every path the engine touches; the default
+    (`routerai`) keeps the historical layout byte-for-byte.
+    """
+
+    def __init__(self, provider_id, base=None):
+        self.id = str(provider_id)
+        self.dir = (PROVIDERS_DIR / self.id) if base is None else Path(base)
+        self.config = self.dir / "config.json"
+        self.tiers = self.dir / "tiers.yml"
+        self.pools = self.dir / "pools.yml"
+        self.data = self.dir / "data"
+        self.raw = self.data / "raw"
+        self.db = self.data / "prices.db"
+        self.arena_csv = self.data / "arena_scores.csv"
+        self.arena_agentic = self.data / "arena_agentic.csv"
+        self.arena_aliases = self.data / "arena_aliases.csv"
+        self.reports = self.dir / "reports"
+        self.overrides = self.dir / "overrides"
+
+
+_ACTIVE = ProviderContext(DEFAULT_PROVIDER)
+
+
+def active_provider():
+    """The pack this process operates on; `main()` rebinds it from --provider."""
+    return _ACTIVE
+
+
+def set_active_provider(provider_id, base=None):
+    """Point the engine at a provider pack (returns the new context)."""
+    global _ACTIVE
+    _ACTIVE = ProviderContext(provider_id, base)
+    return _ACTIVE
+
+
+def discover_providers():
+    """{id: directory} for every pack with a readable providers/*/manifest.json.
+
+    The manifest's `id` names the provider; the folder holding it anchors the
+    paths. A folder without a readable manifest is not a provider.
+    """
+    out = {}
+    if not PROVIDERS_DIR.is_dir():
+        return out
+    for child in sorted(PROVIDERS_DIR.iterdir()):
+        manifest = child / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            with open(manifest, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        pid = str(data.get("id") or "").strip()
+        if pid:
+            out[pid] = child
+    return out
+
+
+def resolve_provider(provider_id):
+    """(ProviderContext, None) for a known provider id; (None, message) else."""
+    known = discover_providers()
+    if provider_id not in known:
+        names = ", ".join(sorted(known)) or "none found"
+        return None, ("unknown provider %r (known providers: %s). A provider "
+                      "pack is providers/<id>/ with a manifest.json."
+                      % (provider_id, names))
+    return ProviderContext(provider_id, known[provider_id]), None
+
+
+# ---------------------------------------------------------------------------
 # config
 # ---------------------------------------------------------------------------
 def load_config():
-    with open(CONFIG_PATH, "r", encoding="utf-8") as fh:
+    with open(active_provider().config, "r", encoding="utf-8") as fh:
         return json.load(fh)
 
 
@@ -176,12 +264,14 @@ def parse_int(value, default):
         return default
 
 
-def load_tiers(path=TIERS_PATH):
-    """(version, heuristic_enabled, selection) from tiers.yml.
+def load_tiers(path=None):
+    """(version, heuristic_enabled, selection) from the active provider's tiers.yml.
 
     selection = {tier: {vendor_display_name: requested_model_id}} and holds only
     the cells that OVERRIDE the name-class heuristic.
     """
+    if path is None:
+        path = active_provider().tiers
     if not Path(path).exists():
         return 1, True, {}
     data = parse_yaml(path)
@@ -197,12 +287,15 @@ def load_tiers(path=TIERS_PATH):
     return version, heuristic, selection
 
 
-def load_pools(path=POOLS_PATH):
+def load_pools(path=None):
     """{preset_name: {"notes": str, tier: {"model": ref, "reasoning_effort": level}}}
 
-    Only keys in `config.json` `tier_order` are tiers. A preset-level `notes:`
-    string is stored under the `"notes"` key and never becomes a phantom tier.
+    Only keys in the active provider's `config.json` `tier_order` are tiers. A
+    preset-level `notes:` string is stored under the `"notes"` key and never
+    becomes a phantom tier.
     """
+    if path is None:
+        path = active_provider().pools
     if not Path(path).exists():
         return {}
     try:
@@ -455,12 +548,14 @@ def _read_csv_rows(path):
         return list(csv.DictReader(fh))
 
 
-def load_arena_aliases(path=ARENA_ALIASES):
+def load_arena_aliases(path=None):
     """{arena_name: catalogue_id} overrides from arena_aliases.csv.
 
     An alias always wins over the CSV's own catalogue_id column, so a stale or
     bogus catalogue_id can be corrected without editing arena_scores.csv.
     """
+    if path is None:
+        path = active_provider().arena_aliases
     out = {}
     for row in _read_csv_rows(path):
         name = (row.get("arena_name") or "").strip()
@@ -482,7 +577,7 @@ def staleness_days(snapshot, day):
     return (now - snap).days
 
 
-def load_agentic(path=ARENA_AGENTIC, alias_path=ARENA_ALIASES):
+def load_agentic(path=None, alias_path=None):
     """{(catalogue_id, effort): contender} from the frozen Agent Arena snapshot.
 
     The Agent Arena Index is the only ranking source: a model with no row here is
@@ -496,6 +591,10 @@ def load_agentic(path=ARENA_AGENTIC, alias_path=ARENA_ALIASES):
     Rows that resolve to no catalogue id are rank-only: kept for display, never
     eligible. Returns (contenders, snapshot_date, rank_only).
     """
+    if path is None:
+        path = active_provider().arena_agentic
+    if alias_path is None:
+        alias_path = active_provider().arena_aliases
     aliases = load_arena_aliases(alias_path)
     contenders = {}
     rank_only = []
@@ -530,12 +629,16 @@ def load_agentic(path=ARENA_AGENTIC, alias_path=ARENA_ALIASES):
     return contenders, snapshot, rank_only
 
 
-def load_arena(path=ARENA_CSV, alias_path=ARENA_ALIASES):
+def load_arena(path=None, alias_path=None):
     """Legacy LMArena snapshot, kept for history only.
 
     Never consulted for eligibility or picks — `load_agentic` is the sole ranking
     source. Retained so past rank movements remain explainable.
     """
+    if path is None:
+        path = active_provider().arena_csv
+    if alias_path is None:
+        alias_path = active_provider().arena_aliases
     aliases = load_arena_aliases(alias_path)
     index = {}
     for row in _read_csv_rows(path):
@@ -804,6 +907,116 @@ def preset_cost_ratio(preset, tiers):
 
 
 # ---------------------------------------------------------------------------
+# validation: shared rule runner, per-provider rule sets
+#
+# A rule is a function(ctx) -> [message, ...] with ctx = {cfg, presets}.
+# RULES holds the implementations; RULE_SETS selects which run for a provider
+# id. A firing rule fails the command loudly: every message goes to stderr and
+# the command exits nonzero (report: 2, apply: 3). The opencode-go rule set
+# lands with its own pack — new rule ids plus one RULE_SETS entry, no engine
+# change.
+# ---------------------------------------------------------------------------
+def _tier_sum(preset, tier):
+    """The per-tier cost metric, or None when the tier is not resolvable."""
+    info = preset.tiers.get(tier) or {}
+    if info.get("status") != "ok":
+        return None
+    return info.get("sum")
+
+
+def rule_r1_models_in_snapshot(ctx):
+    """R1 — every pools.yml model id exists in the current snapshot DB."""
+    cfg = ctx["cfg"]
+    out = []
+    for preset in ctx["presets"]:
+        for tier in cfg["tier_order"]:
+            info = preset.tiers.get(tier) or {}
+            if not info.get("requested"):
+                continue
+            if info.get("status") != "ok":
+                out.append("preset %r tier %r: model %r is not in the current "
+                           "snapshot (%s)"
+                           % (preset.name, tier, info.get("requested"),
+                              info.get("reason") or "unresolved"))
+    return out
+
+
+def rule_r8_monotonic_cost(ctx):
+    """R8 — the cost metric is monotonic per preset: fast <= medium <= heavy."""
+    cfg = ctx["cfg"]
+    order = list(cfg["tier_order"])
+    out = []
+    for preset in ctx["presets"]:
+        sums = [_tier_sum(preset, t) for t in order]
+        if any(s is None for s in sums):
+            continue  # R1 owns unresolvable tiers; ordering needs every metric
+        for prev_t, prev_s, cur_t, cur_s in zip(order, sums, order[1:], sums[1:]):
+            if prev_s > cur_s:
+                out.append("preset %r: cost metric is not monotonic "
+                           "(%s %.2f > %s %.2f %s)"
+                           % (preset.name, prev_t, prev_s, cur_t, cur_s, RUB))
+    return out
+
+
+def rule_r9_fast_is_min(ctx):
+    """R9 — metric(fast) equals the minimum of the preset's tiers.
+
+    build_overrides_text writes costRatio 1 for the first tier unconditionally;
+    that is only honest while the first tier is the preset's cheapest, so the
+    data must hold the invariant (this closes the always-1 asymmetry).
+    """
+    cfg = ctx["cfg"]
+    order = list(cfg["tier_order"])
+    out = []
+    for preset in ctx["presets"]:
+        sums = [_tier_sum(preset, t) for t in order]
+        if any(s is None for s in sums):
+            continue
+        if sums[0] != min(sums):
+            out.append("preset %r: %s metric %.2f %s is not the preset minimum "
+                       "(%.2f %s)"
+                       % (preset.name, order[0], sums[0], RUB, min(sums), RUB))
+    return out
+
+
+RULES = {
+    "R1": ("every pools.yml model id exists in the current snapshot DB",
+           rule_r1_models_in_snapshot),
+    "R8": ("the cost metric is monotonic per preset: fast <= medium <= heavy",
+           rule_r8_monotonic_cost),
+    "R9": ("metric(fast) equals the minimum of the preset's tiers",
+           rule_r9_fast_is_min),
+}
+
+RULE_SETS = {
+    "routerai": ["R1", "R8", "R9"],
+}
+
+
+def run_validation(provider_id, cfg, presets):
+    """[rule-prefixed messages] from the provider's rule set ([] = clean)."""
+    ctx = {"cfg": cfg, "presets": presets}
+    out = []
+    for rule_id in RULE_SETS.get(provider_id, []):
+        entry = RULES.get(rule_id)
+        if entry is None:
+            sys.stderr.write("warning: provider %r selects rule %r, which is "
+                             "not implemented\n" % (provider_id, rule_id))
+            continue
+        _desc, check = entry
+        out.extend("%s: %s" % (rule_id, msg) for msg in check(ctx))
+    return out
+
+
+def _fail_validation(violations, command):
+    """Print every violation to stderr and the loud abort line."""
+    for msg in violations:
+        sys.stderr.write("error: %s\n" % msg)
+    sys.stderr.write("%s aborted: validation failed; fix pools.yml or refresh "
+                     "the snapshot. No files written.\n" % command)
+
+
+# ---------------------------------------------------------------------------
 # network
 # ---------------------------------------------------------------------------
 def fetch_json(url, user_agent):
@@ -870,8 +1083,9 @@ DIM_ORDER = ["sum", "input", "output", "cache_read", "cache_write"]
 
 
 def connect():
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(str(DB_PATH))
+    pack = active_provider()
+    pack.data.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(pack.db))
     con.executescript(SCHEMA)
     ensure_column(con, "price", "selected", "INTEGER NOT NULL DEFAULT 0")
     con.commit()
@@ -910,12 +1124,13 @@ def cmd_snapshot(args):
     models = data.get("data", [])
 
     # archive raw: skip a second same-day archive when the payload is unchanged
-    RAW_DIR.mkdir(parents=True, exist_ok=True)
-    prior = sorted(RAW_DIR.glob(day + "T*.json"))
+    raw_dir = active_provider().raw
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    prior = sorted(raw_dir.glob(day + "T*.json"))
     if prior and prior[-1].read_bytes() == payload:
         print("archive: unchanged since %s, not re-written" % prior[-1].stem)
     else:
-        (RAW_DIR / (ts + ".json")).write_bytes(payload)
+        (raw_dir / (ts + ".json")).write_bytes(payload)
 
     by_id, concrete_by_key = build_catalogue(models)
     chat = [m for m in models
@@ -1189,7 +1404,7 @@ def derived_cross_check(con, day):
     monitored = [r[0] for r in mid_rows]
     if not monitored:
         return None
-    archives = sorted(RAW_DIR.glob(day + "T*.json"))
+    archives = sorted(active_provider().raw.glob(day + "T*.json"))
     if not archives:
         return None
     try:
@@ -1214,7 +1429,7 @@ def derived_cross_check(con, day):
 
 def raw_catalogue_counts(day):
     """(entries, chat_models) from the last raw archive of `day`, or None."""
-    archives = sorted(RAW_DIR.glob(day + "T*.json"))
+    archives = sorted(active_provider().raw.glob(day + "T*.json"))
     if not archives:
         return None
     try:
@@ -1437,6 +1652,12 @@ def cmd_report(args):
     cell, source, unresolved, matrix_over_cap = apply_overrides(
         cfg, cell, source, selection, resolver)
     presets = build_presets(cfg, pools, resolver)
+
+    validation = run_validation(active_provider().id, cfg, presets)
+    if validation:
+        _fail_validation(validation, "report")
+        con.close()
+        return 2
 
     selected_ids = set(cell.values())
     for preset in presets:
@@ -1764,12 +1985,13 @@ def cmd_report(args):
     out.append("## Overrides file")
     out.append("")
     violations = [p for p in presets if p.violations]
-    overrides_path = OVERRIDES_DIR / cfg["overrides_filename"]
+    pack = active_provider()
+    overrides_path = pack.overrides / cfg["overrides_filename"]
     overrides_text = build_overrides_text(cfg, presets, day)
     ordered = [p for p in presets if p.total is not None]
     ordered.sort(key=lambda p: (p.total, p.name))
-    out.append("- Path: `providers/routerai/overrides/%s` (rewrite of the same file every run)"
-               % cfg["overrides_filename"])
+    out.append("- Path: `providers/%s/overrides/%s` (rewrite of the same file every run)"
+               % (pack.id, cfg["overrides_filename"]))
     if ordered:
         out.append("- Presets written: %d, cheapest first; `activePreset` = `%s` "
                    "(%.2f %s)." % (len(ordered), ordered[0].name, ordered[0].total, RUB))
@@ -1828,7 +2050,7 @@ def cmd_report(args):
 
     text = "\n".join(out) + "\n"
 
-    outdir = REPORTS_DIR / day
+    outdir = active_provider().reports / day
     outdir.mkdir(parents=True, exist_ok=True)
     write_text_lf(outdir / "report.md", text)
 
@@ -2588,7 +2810,7 @@ def cmd_chart(args):
         con.close()
         return 2
 
-    outdir = REPORTS_DIR / day
+    outdir = active_provider().reports / day
     outdir.mkdir(parents=True, exist_ok=True)
     for legacy in LEGACY_CHARTS:
         stale = outdir / legacy
@@ -3191,6 +3413,11 @@ def cmd_apply(args):
         ctx["con"].close()
         return 2
     presets = build_presets(cfg, pools, ctx["resolver"])
+    validation = run_validation(active_provider().id, cfg, presets)
+    if validation:
+        _fail_validation(validation, "apply")
+        ctx["con"].close()
+        return 3
     preset = None
     for p in presets:
         if p.name == args.preset:
@@ -3369,6 +3596,10 @@ def build_parser():
                "capped; `report` emits opencode-model-router.overrides.jsonc. "
                "Prices are RUB per 1M tokens, no FX.",
     )
+    p.add_argument("--provider", default=DEFAULT_PROVIDER, metavar="ID",
+                   help="provider pack to operate on: providers/<id>/ with a "
+                        "manifest.json (default: %(default)s). Global flag — "
+                        "place it before the subcommand.")
     sub = p.add_subparsers(dest="command", required=True)
 
     sp = sub.add_parser("snapshot", help="fetch the catalogue and store every chat model")
@@ -3406,6 +3637,12 @@ def build_parser():
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
+    provider_id = getattr(args, "provider", None) or DEFAULT_PROVIDER
+    paths, error = resolve_provider(provider_id)
+    if paths is None:
+        sys.stderr.write("error: %s\n" % error)
+        return 2
+    set_active_provider(paths.id, paths.dir)
     return args.func(args) or 0
 
 

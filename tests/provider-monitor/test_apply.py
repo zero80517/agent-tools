@@ -32,7 +32,7 @@ def make_cfg():
     }
 
 
-def make_preset(name="deepseek-flash-pro",
+def make_preset(name="routerai-deepseek-flash-pro",
                 fast="~deepseek/deepseek-v4-flash-latest",
                 medium="~deepseek/deepseek-v4-flash-latest",
                 heavy="~deepseek/deepseek-v4-pro-latest"):

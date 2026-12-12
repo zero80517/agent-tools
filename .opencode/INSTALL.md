@@ -128,7 +128,7 @@ Instead of `orchestrator` and `worker`, the [OpenCode Model Router](https://gith
 
 3. Pick a preset and apply it:
 
-   a. Ask the user which preset to use. List the available presets with `python scripts/provider_monitor.py pools` from `skills/provider-monitor/`, and recommend `deepseek-flash-pro` in the question.
+   a. Ask the user which preset to use. List the available presets with `python scripts/provider_monitor.py pools` from `skills/provider-monitor/`, and recommend `routerai-deepseek-flash-pro` in the question.
 
    b. Preview the change, then apply it:
 
