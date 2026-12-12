@@ -2398,7 +2398,6 @@ def preset_cost_ratio_for_tier(preset, tiers, tier, whole):
 # byte-identically in report.md and the overrides header.
 # ---------------------------------------------------------------------------
 GO_OVERRIDES_FILENAME = "opencode-model-router.overrides.jsonc"
-GO_BUBBLE_R_MAX = Decimal("18")
 
 
 def go_load_pools(path=None):
@@ -2643,147 +2642,375 @@ def build_go_overrides_text(manifest, complete, models_by_id, provenance, active
     return "\n".join(lines)
 
 
-def go_price_inversion_callout(pool, models_by_id, plan):
-    """The medium/heavy price-vs-allowance inversion for the chart callout.
+# ---------------------------------------------------------------------------
+# go matrix (4.5c): shared-rule classification + best Agent Arena Index per cell
+#
+# go models join the matrix through the SHARED vendor namespace: a model's row
+# id is `<vendor slug>/<catalogue id>`, where the slug comes from the manifest
+# vendor_map on the model's canonical_id prefix — never an id substring (go
+# ids are bare; substring tokens collide with tier keywords). That id makes
+# the shared provider_tiers rules fire exactly as they do on routerai ids,
+# and it is also the key the arena contenders are rewritten into, so ONE
+# fill_matrix pass feeds the Capacity matrix table, both scatter panels and
+# the Selection audit — never filled twice. There are no ceilings for a
+# subscription: fill_matrix runs with an infinite matrix cap.
+# ---------------------------------------------------------------------------
+def go_raw_archive_path(day, fetched_at=None):
+    """The raw archive JSON for one snapshot day (deterministic pick).
 
-    When one of the two tiers is cheaper per token on BOTH axes while its
-    monthly allowance is smaller, that inversion is the headline economics of
-    the preset — the chart states it instead of leaving it to be inferred.
+    The snapshot names the raw file after its own UTC timestamp, so the
+    go_snapshot row points at the exact archive: `2026-12-12T06:58:42Z` ->
+    `2026-12-12T065842Z.json`. When the pointer is missing the
+    lexicographically last `<day>T*.json` of that day is used; no archive at
+    all returns None and the vendor join degrades to unknown, which the
+    report discloses under `## Data quality`.
     """
-    medium = models_by_id.get((pool.get("medium") or {}).get("model"))
-    heavy = models_by_id.get((pool.get("heavy") or {}).get("model"))
-    if not medium or not heavy:
-        return None
-    cheaper = richer = None
-    if (heavy["input_price"] < medium["input_price"]
-            and heavy["output_price"] < medium["output_price"]):
-        cheaper, richer = heavy, medium
-    elif (medium["input_price"] < heavy["input_price"]
-          and medium["output_price"] < heavy["output_price"]):
-        cheaper, richer = medium, heavy
-    if cheaper is None:
-        return None
-    rich_a = Decimal(str((richer.get("monthly_usage") or {}).get(plan) or 0))
-    cheap_a = Decimal(str((cheaper.get("monthly_usage") or {}).get(plan) or 0))
-    if cheap_a <= 0 or rich_a <= cheap_a:
-        return None
-    text = ("%s is cheaper per token on both axes, yet its monthly allowance "
-            "is %.1f\u00d7 smaller ($%s vs $%s)"
-            % (cheaper["id"], float(rich_a / cheap_a),
-               go_fmt_usd_allowance(cheap_a), go_fmt_usd_allowance(rich_a)))
-    lines = []
-    cur = ""
-    for word in text.split(" "):
-        if cur and len(cur) + 1 + len(word) > 46:
-            lines.append(cur)
-            cur = word
-        else:
-            cur = word if not cur else cur + " " + word
-    if cur:
-        lines.append(cur)
-    return {"cheaper": cheaper["id"], "richer": richer["id"],
-            "lines": lines, "text": text}
+    raw_dir = active_provider().raw
+    if fetched_at:
+        exact = raw_dir / (str(fetched_at).replace(":", "") + ".json")
+        if exact.is_file():
+            return exact
+    matches = sorted(p for p in raw_dir.glob("%sT*.json" % day)
+                     if p.is_file() and not p.name.endswith(".error.json"))
+    return matches[-1] if matches else None
 
 
-def go_chart_payload(manifest, day, models, complete, models_by_id, provenance):
-    """The JSON payload inlined into charts.html — sorted, emit-rounded.
+def go_canonical_map(day, fetched_at=None):
+    """{catalogue id: canonical_id} for one day, read from the raw archive.
 
-    Panel orderings are fixed here (Python) so the JS only draws: allowance
-    rows by configured-plan allowance descending with free models last,
-    capacity rows by configured-plan capacity descending, price bubbles by
-    allowance descending (big bubbles drawn first).
+    go.db stores the go-facing fields only; the canonical vendor id lives in
+    the archived payload. Offline and deterministic: the same archive bytes
+    give the same map, and a day without an archive yields an empty map.
+    """
+    path = go_raw_archive_path(day, fetched_at)
+    if path is None:
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for m in (doc or {}).get("data") or []:
+        mid = m.get("id")
+        if mid:
+            out[str(mid)] = str(m.get("canonical_id") or "")
+    return out
+
+
+def go_vendor_slug(vendor_map, canonical_id):
+    """Shared vendor slug for one canonical id, or None.
+
+    Keyed strictly on the canonical_id PREFIX (the part before `/`) — never
+    an id substring. A model without a canonical_id resolves to vendor
+    unknown and is never a cell pick.
+    """
+    cid = str(canonical_id or "")
+    if not cid or "/" not in cid:
+        return None
+    return vendor_map.get(cid.split("/", 1)[0])
+
+
+def go_vendor_id(slug, model_id):
+    """The shared-vendor-namespace row id: `z-ai/glm-5.3`."""
+    return "%s/%s" % (slug, model_id)
+
+
+def go_matrix_rows(cfg, manifest, models, canonical):
+    """fill_matrix rows for the go pack, plus the per-model join metadata.
+
+    A row is one matrix-ELIGIBLE chat/decision model — eligibility is the
+    preset-candidacy predicate (`monthly_usage[plan] > 0`, not
+    `limited_regions`, not `training`) plus a resolvable vendor slug; free
+    and region-blocked models never reach fill_matrix, so they can never win
+    a cell. `sum` carries the model's capacity (standard requests per month
+    on the configured plan) — the subscription analog of the routerai sum
+    price; the caller runs fill_matrix with an infinite cap (no ceilings).
+    Returns (rows, meta): meta maps the vendor-namespace id to
+    {name, vendor, model} for the report and chart layers.
     """
     plan = manifest["plan"]
-    plans = [str(p) for p in manifest["plans"]]
     profile = manifest["profile"]
-    active_pool = complete[0][1] if complete else {}
-    fast = models_by_id.get((active_pool.get("fast") or {}).get("model"))
+    vendor_map = manifest.get("vendor_map") or {}
+    rows = []
+    meta = {}
+    for m in models:
+        if m["type"] not in ("chat", "decision"):
+            continue
+        usage = (m.get("monthly_usage") or {}).get(plan)
+        if not usage or usage <= 0:
+            continue
+        if m.get("limited_regions") or m.get("training"):
+            continue
+        slug = go_vendor_slug(vendor_map, canonical.get(m["id"]))
+        if not slug:
+            continue
+        vid = go_vendor_id(slug, m["id"])
+        vendor = disp_vendor(cfg, slug)
+        rows.append({
+            "id": vid,
+            "name": m["name"],
+            "vendor": vendor,
+            "sum": float(go_capacity(m, plan, profile)),
+            "created": m.get("created") or 0,
+        })
+        meta[vid] = {"name": m["name"], "vendor": vendor, "model": m}
+    rows.sort(key=lambda r: r["id"])
+    return rows, meta
 
-    def plan_usage(model, p):
-        return (model.get("monthly_usage") or {}).get(p)
 
-    def ratio_vs_fast(model):
-        if fast is None or plan_usage(model, plan) is None:
-            return None
-        return float(go_burn_ratio(model, fast, plan, profile)
-                     .quantize(CENTS, rounding=ROUND_HALF_UP))
+def go_arena_rewrite(contenders, canonical, vendor_map, provider_id):
+    """Re-key the arena contenders from `<provider>/<id>` into the shared
+    vendor namespace (`<vendor slug>/<id>`) — the id space go_matrix_rows
+    emits. A row whose model resolves to no vendor slug is dropped: it cannot
+    join a matrix row anyway. The alias file's own values are never edited.
+    """
+    out = {}
+    prefix = "%s/" % provider_id
+    for (cid, effort), contender in (contenders or {}).items():
+        cid = str(cid)
+        if not cid.startswith(prefix):
+            continue
+        bare = cid[len(prefix):]
+        slug = go_vendor_slug(vendor_map, canonical.get(bare))
+        if not slug:
+            continue
+        vid = go_vendor_id(slug, bare)
+        out[(vid, effort)] = dict(contender, id=vid)
+    return out
 
-    def caps(model):
-        return [int(go_fmt_capacity(go_capacity(model, p, profile)))
-                for p in plans]
 
-    free_ids = sorted(m["id"] for m in models if m.get("monthly_usage") is None)
-    allowance_rows = [m for m in models if plan_usage(m, plan) is not None]
-    allowance_rows.sort(key=lambda m: (-Decimal(str(plan_usage(m, plan))), m["id"]))
-    other_rows = sorted((m for m in models
-                         if m.get("monthly_usage") is not None
-                         and plan_usage(m, plan) is None),
-                        key=lambda m: m["id"])
-    free_rows = sorted((m for m in models if m.get("monthly_usage") is None),
-                       key=lambda m: m["id"])
-    allowance_rows = allowance_rows + other_rows + free_rows
+def go_matrix_data(cfg, manifest, models, canonical):
+    """The go matrix, computed ONCE per report/chart render.
 
-    priced = [m for m in models
-              if plan_usage(m, plan) is not None
-              and go_profile_cost(m, profile) > 0]
-    capacity_rows = sorted(priced,
-                           key=lambda m: (-go_capacity(m, plan, profile), m["id"]))
+    `fill_matrix` runs a single time over the go rows; the same cell/cellinfo
+    then feed `## Capacity matrix`, `## Alternatives`, both scatter panels
+    and `## Selection audit` — never filled twice. Also derived off the same
+    fill: the free/region `\u221e` alternatives, the unranked chat/decision
+    list, and the models with no resolvable vendor (never cell picks,
+    disclosed in `## Data quality`).
+    """
+    plan = manifest["plan"]
+    vendor_map = manifest.get("vendor_map") or {}
+    rows, meta = go_matrix_rows(cfg, manifest, models, canonical)
+    contenders, arena_snapshot, arena_rank_only = load_agentic()
+    arena = go_arena_rewrite(contenders, canonical, vendor_map, manifest["id"])
+    matrix_cfg = dict(cfg)
+    # No ceilings for a subscription: a ceiling protects a wallet, and a
+    # subscription has none — the best Arena Index wins unconditionally.
+    matrix_cfg["matrix_cap_rub"] = float("inf")
+    cell, source, cellinfo = fill_matrix(matrix_cfg, rows, arena)
 
-    price_rows = [m for m in priced
-                  if (m.get("input_price") or 0) > 0
-                  and (m.get("output_price") or 0) > 0]
-    price_rows.sort(key=lambda m: (-Decimal(str(plan_usage(m, plan))), m["id"]))
-    allowances = [Decimal(str(plan_usage(m, plan))) for m in price_rows]
-    a_max = max(allowances) if allowances else Decimal("1")
-    bubbles = []
-    for m in price_rows:
-        allowance = Decimal(str(plan_usage(m, plan)))
-        r = (GO_BUBBLE_R_MAX * (allowance / a_max).sqrt()).quantize(
-            CENTS, rounding=ROUND_HALF_UP)
-        bubbles.append({"id": m["id"], "in": float(m["input_price"]),
-                        "out": float(m["output_price"]),
-                        "allowance": int(allowance), "r": float(r)})
-
-    bubble_legend = []
-    if price_rows:
-        distinct = sorted(set(allowances))
-        picked = []
-        for pick in (distinct[0], distinct[len(distinct) // 2], distinct[-1]):
-            if pick not in picked:
-                picked.append(pick)
-        for pick in picked:
-            r = (GO_BUBBLE_R_MAX * (pick / a_max).sqrt()).quantize(
-                CENTS, rounding=ROUND_HALF_UP)
-            bubble_legend.append({"allowance": int(pick), "r": float(r)})
-
-    values = [plan_usage(m, p) for m in models for p in plans]
-    values = [v for v in values if v is not None]
-    axis_max = max(values) if values else 0
-    if axis_max:
-        axis_max = ((int(axis_max) + 99) // 100) * 100
-
+    free_alts = []
+    unranked = []
+    unknown_vendor = []
+    for m in models:
+        slug = go_vendor_slug(vendor_map, canonical.get(m["id"]))
+        vid = go_vendor_id(slug, m["id"]) if slug else None
+        if slug is None:
+            unknown_vendor.append(m["id"])
+        if m["type"] not in ("chat", "decision"):
+            continue
+        vendor = disp_vendor(cfg, slug) if slug else "unknown"
+        tier = classify_model(cfg, vid or m["id"], m["name"])
+        best = arena_of(arena, vid) if vid else None
+        if best is None:
+            unranked.append({"id": m["id"], "vendor": vendor, "tier": tier})
+            continue
+        usage = (m.get("monthly_usage") or {}).get(plan)
+        if (usage is not None and usage > 0
+                and not m.get("limited_regions") and not m.get("training")):
+            # An eligible ranked model: its fate (pick or alternative) was
+            # decided by the single fill_matrix pass above.
+            continue
+        if vid is None or is_excluded_id(cfg, vid):
+            continue
+        if is_excluded_family(cfg, vid, m["name"]):
+            continue
+        free_alts.append({
+            "vendor": vendor, "tier": tier,
+            "model": short_name(m["name"]), "bare": m["id"],
+            "rank": int(best["rank"]), "rating": float(best["rating"]),
+            "effort": best.get("effort") or "", "flags": go_flags_cell(m),
+        })
+    free_alts.sort(key=lambda a: (a["vendor"], a["tier"], a["model"]))
+    unranked.sort(key=lambda u: (u["vendor"], u["id"]))
     return {
-        "day": day,
-        "plan": plan,
-        "plans": plans,
-        "fast": fast["id"] if fast else None,
-        "provenance": provenance,
-        "free_ids": free_ids,
-        "allowance_axis_max": axis_max,
-        "allowance": [{"id": m["id"], "free": m.get("monthly_usage") is None,
-                       "values": [plan_usage(m, p) for p in plans]}
-                      for m in allowance_rows],
-        "capacity": [{"id": m["id"], "ratio": ratio_vs_fast(m),
-                      "caps": caps(m)} for m in capacity_rows],
-        "price": bubbles,
-        "bubble_legend": bubble_legend,
-        "callout": go_price_inversion_callout(active_pool, models_by_id, plan),
+        "rows": rows, "meta": meta, "cell": cell, "source": source,
+        "cellinfo": cellinfo, "arena": arena,
+        "arena_snapshot": arena_snapshot, "rank_only": arena_rank_only,
+        "resolved_ids": len({cid for (cid, _eff) in contenders}),
+        "alias_rows": len(contenders),
+        "free_alts": free_alts, "unranked": unranked,
+        "unknown_vendor": sorted(unknown_vendor),
+    }
+
+
+def go_vendor_style(manifest, vendor):
+    """(dash, marker) for one display vendor from the manifest vendor_styles."""
+    entry = (manifest.get("vendor_styles") or {}).get(vendor) or {}
+    dash = entry.get("dash")
+    marker = entry.get("marker")
+    if not isinstance(dash, str) or not dash.strip():
+        dash = DEFAULT_DASH
+    if not isinstance(marker, str) or not marker.strip():
+        marker = DEFAULT_MARKER
+    return dash.strip(), marker.strip()
+
+
+def go_cap_txt(value):
+    """Emit-time capacity text: integer, thousands-separated, HALF_UP."""
+    if value is None:
+        return EM_DASH
+    q = Decimal(str(value)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return "{:,}".format(int(q))
+
+
+def go_chart_payload(manifest, day, models, complete, models_by_id, provenance,
+                     cfg=None, matrix=None, canonical=None):
+    """The JSON payload inlined into charts.html — sorted, emit-rounded.
+
+    Mirrors the routerai grammar: two index-vs-capacity scatter panels built
+    from the matrix picks (plus alternatives), then one trend panel per
+    preset. The go price unit replaces the routerai sum: standard requests
+    per month on the configured plan, log scale, reversed.
+
+    `matrix` is the fill computed ONCE by `cmd_report_go`; with matrix=None
+    (the offline preview path — a render of its own, never a second fill
+    inside one report run) it is built here via go_matrix_data.
+    """
+    if cfg is None:
+        cfg = load_config()
+    plan = manifest["plan"]
+    profile = manifest["profile"]
+    if canonical is None:
+        fetched = None
+        con = go_connect()
+        try:
+            row = con.execute(
+                "SELECT fetched_at_utc FROM go_snapshot WHERE day=?",
+                (day,)).fetchone()
+            if row:
+                fetched = row[0]
+        finally:
+            con.close()
+        canonical = go_canonical_map(day, fetched)
+    if matrix is None:
+        matrix = go_matrix_data(cfg, manifest, models, canonical)
+    cell, cellinfo = matrix["cell"], matrix["cellinfo"]
+
+    # Per-day models for the preset trend panels (every snapshot day, in order).
+    con = go_connect()
+    try:
+        days = [r[0] for r in con.execute(
+            "SELECT day FROM go_snapshot ORDER BY day").fetchall()]
+        per_day = {d: {m["id"]: m for m in go_load_models(con, d)}
+                   for d in days}
+    finally:
+        con.close()
+    if not days:
+        days = [day]
+        per_day = {day: {m["id"]: m for m in models}}
+
+    vendor_map = manifest.get("vendor_map") or {}
+    presets_out = []
+    for name, pool in sorted(complete, key=lambda np: np[0]):
+        tiers_by_model = {}
+        for tier in cfg["tier_order"]:
+            entry = pool.get(tier) or {}
+            if entry.get("model"):
+                tiers_by_model.setdefault(entry["model"], []).append(tier)
+        series = []
+        for bare in sorted(tiers_by_model):
+            tiers = [t for t in cfg["tier_order"] if t in tiers_by_model[bare]]
+            model = models_by_id.get(bare) or {}
+            slug = go_vendor_slug(vendor_map, canonical.get(bare))
+            vendor = disp_vendor(cfg, slug) if slug else vendor_of(bare)
+            dash, marker = go_vendor_style(manifest, vendor)
+            points = []
+            for d in days:
+                dm = per_day.get(d, {}).get(bare)
+                if dm is None:
+                    continue
+                points.append([d, round(float(go_capacity(dm, plan, profile)), 2)])
+            series.append({
+                "label": "%s (%s)" % (short_name(model.get("name") or bare),
+                                       "+".join(tiers)),
+                "vendor": vendor,
+                "color": vendor_color(cfg, vendor),
+                "dash": dash, "marker": marker,
+                "points": points,
+            })
+        series.sort(key=lambda s: s["label"])
+        # Break-not-splice: a manifest plan/profile change between days
+        # renders a visible gap + a note instead of a spliced line. The
+        # manifest holds one state, so every stored day stamps the same
+        # plan/profile and no break fires today; the comparison is
+        # data-driven and fires the moment a day carries a changed stamp
+        # (capacity moves with allowances, prices and config edits — only
+        # the first two are market moves).
+        day_meta = [{"day": d, "plan": plan, "profile": profile} for d in days]
+        breaks = []
+        for prev, cur in zip(day_meta, day_meta[1:]):
+            if (prev["plan"], prev["profile"]) != (cur["plan"], cur["profile"]):
+                breaks.append({
+                    "day": cur["day"],
+                    "note": ("Broken at %s: the manifest plan/profile changed "
+                             "(plan %s -> %s); capacity is not comparable "
+                             "across the change, so the series breaks here "
+                             "instead of splicing."
+                             % (cur["day"], prev["plan"], cur["plan"])),
+                })
+        presets_out.append({"name": name, "title": name, "days": list(days),
+                            "day_meta": day_meta, "breaks": breaks,
+                            "series": series})
+
+    cap_by_id = {r["id"]: r["sum"] for r in matrix["rows"]}
+    scatter = scatter_points(cfg, cell, cellinfo, cap_by_id, matrix["meta"])
+    alts = alternative_points(cfg, cell, cellinfo)
+    combined = combined_points(scatter, alts)
+    free_pts = []
+    for entry in matrix["free_alts"]:
+        free_pts.append({
+            "vendor": entry["vendor"], "tier": entry["tier"],
+            "model": entry["model"], "rank": int(entry["rank"]),
+            "rating": round(float(entry["rating"]), 3),
+            "effort": entry.get("effort") or "",
+            "color": vendor_color(cfg, entry["vendor"]),
+            "kind": "free",
+        })
+    free_pts.sort(key=lambda p: (p["vendor"], p["tier"], p["model"]))
+
+    seen = []
+    for point in combined + free_pts:
+        if point["vendor"] not in seen:
+            seen.append(point["vendor"])
+    scatter_vendors = [{"vendor": v, "color": vendor_color(cfg, v)}
+                       for v in sorted(seen)]
+
+    ranked_bare = set()
+    for vid, _eff in matrix["arena"]:
+        ranked_bare.add(str(vid).split("/", 1)[1])
+    chat_decision = [m for m in models if m["type"] in ("chat", "decision")]
+    counts = {
+        "free": sum(1 for m in models if m.get("monthly_usage") is None),
+        "unranked": sum(1 for m in chat_decision if m["id"] not in ranked_bare),
+        "embeddings": sum(1 for m in models if m["type"] == "embedding"),
+        "resolved": matrix["resolved_ids"],
+    }
+    return {
+        "day": day, "plan": plan, "provenance": provenance,
+        "presets": presets_out,
+        "scatter": scatter, "scatter_alts": alts, "combined": combined,
+        "free": free_pts, "scatter_vendors": scatter_vendors,
+        "free_ids": sorted(m["id"] for m in models
+                           if m.get("monthly_usage") is None),
+        "counts": counts,
     }
 
 
 GO_HTML_TEMPLATE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<title>OpenCode Go charts - __DAY__</title>
+<title>OpenCode Go preset capacity charts - __DAY__</title>
 <style>
 body{font-family:Segoe UI,Arial,sans-serif;margin:24px;background:#fafafa;color:#222}
 h1{font-size:20px;margin:0 0 4px}
@@ -2797,13 +3024,17 @@ h2{font-size:16px;margin:2px 0 6px}
 .host{position:relative}
 .tip{position:absolute;pointer-events:none;background:#222;color:#fff;font-size:11px;padding:3px 6px;border-radius:4px;white-space:nowrap;transform:translate(-50%,-130%);display:none;z-index:5}
 .tip.on{display:block}
-.caveat{background:#fff8e1;border:1px solid #b8860b;color:#5a3e00;font-size:12px;padding:6px 10px;border-radius:4px;display:inline-block;margin:0 0 18px}
+.banner{background:#ffcc00;border:1px solid #b8860b;color:#5a3e00;font-weight:bold;font-size:12px;padding:4px 8px;border-radius:4px;display:inline-block;margin-bottom:6px}
+.tierfilter{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 8px;font-size:12px;color:#333}
+.tierfilter-label{font-weight:bold}
+.tierfilter label{display:flex;align-items:center;gap:4px;cursor:pointer}
+.caveat{background:#fff8e1;border:1px solid #b8860b;color:#5a3e00;font-size:12px;padding:6px 10px;border-radius:4px;display:inline-block;margin:0 0 6px}
+.breaks p{font-size:12px;color:#5a3e00;margin:0 0 6px}
 svg{max-width:100%;height:auto;display:block}
 </style></head><body>
-<h1>OpenCode Go &mdash; allowance &amp; price charts &mdash; __DAY__</h1>
-<p class="sub">Subscription economics for the __PLAN__ plan: monthly allowance per model, standard-request capacity, and price vs ration. Prices are USD per 1M tokens as fetched; hover any bar, dot or bubble for details.</p>
+<h1>OpenCode Go preset capacity charts &mdash; __DAY__</h1>
+<p class="sub">Standard requests per month on the __PLAN__ plan: the monthly allowance divided by the profile cost of one standard request. Hover a point for its model; click a point to pin or unpin the name; click a legend entry to hide or show that model.</p>
 <p class="sub">__PROVENANCE__</p>
-<div class="caveat"><strong>Rate-cap caveat.</strong> Capacity here is allowance-limited, not throughput: it assumes the monthly allowance binds before any rate limit. The published 5-hour caps are estimates (HTML-only), are not scraped, and are not charted.</div>
 __SECTIONS__
 <script type="application/json" id="chart-data">__DATA__</script>
 <script>
@@ -2811,11 +3042,13 @@ __SECTIONS__
   var DATA = JSON.parse(document.getElementById('chart-data').textContent);
   var NS = 'http://www.w3.org/2000/svg';
   var INF = String.fromCharCode(8734);
-  var TIMES = String.fromCharCode(215);
   var EMDASH = String.fromCharCode(8212);
-  var PLAN_COLORS = {go: '#4D6BFE', 'go-plus': '#D97757', 'go-teams': '#F04E23'};
-  var FALLBACK = '#888888';
-  function planColor(p){ return PLAN_COLORS[p] || FALLBACK; }
+  var MIDDOT = String.fromCharCode(183);
+  var state = {};
+
+  // Viewer UI state (tier filter, pinned labels, hidden legend entries, and the
+  // live preview's auto-refresh toggle) survives a reload. Private mode or a
+  // disabled store must never throw: every access is guarded.
   var STORE_KEY = 'opencode-go-monitor-ui-v1';
   function readUI(){
     try {
@@ -2829,303 +3062,492 @@ __SECTIONS__
   function saveUI(){
     try { localStorage.setItem(STORE_KEY, JSON.stringify(UI)); } catch (e) {}
   }
-  var planOn = {};
+  function savePresetState(name, st){
+    if (!UI.pins) { UI.pins = {}; }
+    if (!UI.hidden) { UI.hidden = {}; }
+    if (st.pin) { UI.pins[name] = st.pin; } else { delete UI.pins[name]; }
+    UI.hidden[name] = st.hidden;
+    saveUI();
+  }
+  window.__rmClearUIState = function(){
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+  };
+
   function svgEl(n, a){
     var e = document.createElementNS(NS, n);
     for (var k in a) { e.setAttribute(k, a[k]); }
     return e;
   }
-  function num(v){
-    if (v == null) { return EMDASH; }
-    var r = Math.round(v * 100) / 100;
-    return Math.abs(r - Math.round(r)) < 1e-9 ? String(Math.round(r)) : r.toFixed(2);
-  }
   function thou(v){ return String(v).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ','); }
-  function tipShow(tip, host, x, y, W, H, text){
-    tip.textContent = text;
-    var box = host.getBoundingClientRect();
-    tip.style.left = (x / W * box.width) + 'px';
-    tip.style.top = (y / H * box.height) + 'px';
-    tip.className = 'tip on';
+  function fmtCap(v){
+    var r = Math.round(v * 100) / 100;
+    return thou(Math.abs(r - Math.round(r)) < 1e-9 ? String(Math.round(r)) : r.toFixed(2));
   }
-  function clearHost(hostId, tipId){
-    var host = document.getElementById(hostId);
-    var tip = document.getElementById(tipId);
-    if (!host) { return [null, null]; }
+  // Log decade range padded like the routerai panels: lo/1.6, hi*1.6.
+  function logRange(vals){
+    var lo = Infinity, hi = -Infinity;
+    vals.forEach(function(v){ if (v < lo) { lo = v; } if (v > hi) { hi = v; } });
+    if (!isFinite(lo) || !(lo > 0)) { lo = 1; hi = 10; }
+    lo = lo / 1.6; hi = hi * 1.6;
+    return [Math.log(lo) / Math.LN10, Math.log(hi) / Math.LN10];
+  }
+  function marker(g, kind, x, y, color){
+    var el;
+    if (kind === 'square') {
+      el = svgEl('rect', {x: x - 3.2, y: y - 3.2, width: 6.4, height: 6.4, fill: color});
+    } else if (kind === 'triangle') {
+      el = svgEl('polygon', {points: (x) + ',' + (y - 3.7) + ' ' + (x - 3.6) + ',' + (y + 2.8) + ' ' + (x + 3.6) + ',' + (y + 2.8), fill: color});
+    } else if (kind === 'diamond') {
+      el = svgEl('polygon', {points: (x) + ',' + (y - 4.2) + ' ' + (x + 4.2) + ',' + y + ' ' + (x) + ',' + (y + 4.2) + ' ' + (x - 4.2) + ',' + y, fill: color});
+    } else {
+      el = svgEl('circle', {cx: x, cy: y, r: 3.2, fill: color});
+    }
+    g.appendChild(el);
+  }
+  function dashArray(d){ return d && d !== 'none' ? d : '0'; }
+
+  // Preset trend panel: x = Date, y = standard requests per month (LOG —
+  // 47,619 -> 1,351 spans two orders; a linear axis would flatten the heavy
+  // tier into the baseline). One polyline per tier model with the manifest
+  // vendor_styles; a manifest plan/profile change between days BREAKS the
+  // line (visible gap + note under the panel), never splices it.
+  function draw(idx){
+    var spec = DATA.presets[idx];
+    var st = state[spec.name] || (state[spec.name] = {hidden: {}});
+    if (!st.restored) {
+      st.restored = true;
+      if (UI.hidden && UI.hidden[spec.name]) {
+        for (var hk in UI.hidden[spec.name]) {
+          if (UI.hidden[spec.name][hk]) { st.hidden[hk] = true; }
+        }
+      }
+      if (UI.pins && UI.pins[spec.name]) { st.pin = UI.pins[spec.name]; }
+    }
+    var host = document.getElementById('host-' + idx);
+    var tip = document.getElementById('tip-' + idx);
     var old = host.querySelector('svg');
     if (old) { host.removeChild(old); }
     tip.className = 'tip';
-    return [host, tip];
-  }
-
-  // Panel 1: monthly allowance by model x plan, grouped bars on a LINEAR USD
-  // axis. Free models are hatched infinity markers, never bars.
-  function drawAllowance(){
-    var pair = clearHost('host-allowance', 'tip-allowance');
-    var host = pair[0], tip = pair[1];
-    if (!host) { return; }
-    var rows = DATA.allowance || [];
-    var W = 1120, L = 74, R = 24, T = 56, B = 178, H = 560;
+    var W = 960, H = 430, L = 84, R = 26, T = 54, B = 110;
     var pw = W - L - R, ph = H - T - B;
-    var axisMax = DATA.allowance_axis_max > 0 ? DATA.allowance_axis_max : 1;
-    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Monthly allowance by model and plan'});
+    var days = spec.days;
+    var visible = spec.series.filter(function(s){ return !st.hidden[s.label]; });
+    var vals = [];
+    visible.forEach(function(s){ s.points.forEach(function(p){ vals.push(p[1]); }); });
+    var lr = logRange(vals.length ? vals : [1]);
+    var yl0 = lr[0], yl1 = lr[1];
+    function Y(v){ return T + ph * (1 - ((Math.log(v) / Math.LN10) - yl0) / (yl1 - yl0)); }
+    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': spec.name});
     svg.appendChild(svgEl('rect', {x: 0, y: 0, width: W, height: H, fill: '#ffffff'}));
-    var defs = svgEl('defs', {});
-    var pat = svgEl('pattern', {id: 'hatch', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)'});
-    pat.appendChild(svgEl('rect', {width: 5, height: 5, fill: '#f2f2f2'}));
-    pat.appendChild(svgEl('line', {x1: 0, y1: 0, x2: 0, y2: 5, stroke: '#9a9a9a', 'stroke-width': 1.4}));
-    defs.appendChild(pat);
-    svg.appendChild(defs);
-    for (var i = 0; i <= 4; i++) {
-      var vy = axisMax * i / 4;
-      var yy = T + ph * (1 - vy / axisMax);
+    svg.appendChild(svgEl('text', {x: L, y: 30, 'font-size': 18, 'font-weight': 'bold', fill: '#222'})).textContent = spec.title;
+
+    var i;
+    for (i = Math.ceil(yl0); i <= Math.floor(yl1); i++) {
+      var gv = Math.pow(10, i);
+      var yy = Y(gv);
       svg.appendChild(svgEl('line', {x1: L, y1: yy, x2: L + pw, y2: yy, stroke: '#e0e0e0', 'stroke-width': 1}));
-      var lab = svgEl('text', {x: L - 8, y: yy + 4, 'font-size': 10, fill: '#555', 'text-anchor': 'end'});
-      lab.textContent = '$' + num(vy);
+      var lab = svgEl('text', {x: L - 8, y: yy + 4, 'font-size': 11, fill: '#555', 'text-anchor': 'end'});
+      lab.textContent = thou(gv);
       svg.appendChild(lab);
     }
     svg.appendChild(svgEl('line', {x1: L, y1: T, x2: L, y2: T + ph, stroke: '#333'}));
     svg.appendChild(svgEl('line', {x1: L, y1: T + ph, x2: L + pw, y2: T + ph, stroke: '#333'}));
-    var ytitle = svgEl('text', {x: 22, y: T + ph / 2, 'font-size': 12, fill: '#555', transform: 'rotate(-90 22 ' + (T + ph / 2) + ')', 'text-anchor': 'middle'});
-    ytitle.textContent = 'Monthly allowance (USD, linear)';
+    function xpos(k){ return days.length === 1 ? L + pw / 2 : L + pw * k / (days.length - 1); }
+    var tickStep = days.length <= 10 ? 1 : Math.ceil((days.length - 1) / 9);
+    for (i = 0; i < days.length; i += tickStep) {
+      svg.appendChild(svgEl('line', {x1: xpos(i), y1: T + ph, x2: xpos(i), y2: T + ph + 5, stroke: '#333'}));
+      var dl = svgEl('text', {x: xpos(i), y: T + ph + 18, 'font-size': 10, fill: '#333', 'text-anchor': 'middle'});
+      dl.textContent = days[i];
+      svg.appendChild(dl);
+    }
+    var ytitle = svgEl('text', {x: 20, y: T + ph / 2, 'font-size': 12, fill: '#555', transform: 'rotate(-90 20 ' + (T + ph / 2) + ')', 'text-anchor': 'middle'});
+    ytitle.textContent = 'Standard requests per month ' + EMDASH + ' plan ' + DATA.plan;
     svg.appendChild(ytitle);
-    var n = rows.length;
-    if (!n) { host.appendChild(svg); return; }
-    var gw = pw / n;
-    var nplans = DATA.plans.length;
-    var bw = Math.max(1.5, (gw - 6) / nplans - 1.5);
-    rows.forEach(function(row, i){
-      var cx = L + gw * (i + 0.5);
-      var idl = svgEl('text', {x: cx, y: T + ph + 8, 'font-size': 9, fill: row.free ? '#777' : '#333', 'text-anchor': 'start', transform: 'rotate(-90 ' + cx + ' ' + (T + ph + 8) + ')'});
-      idl.textContent = row.id;
-      svg.appendChild(idl);
-      if (row.free) {
-        var mw = Math.min(gw - 4, 16);
-        svg.appendChild(svgEl('rect', {x: cx - mw / 2, y: T + ph - 13, width: mw, height: 13, fill: 'url(#hatch)', stroke: '#9a9a9a', 'stroke-width': 0.8}));
-        var ft = svgEl('text', {x: cx, y: T + ph - 17, 'font-size': 8.5, fill: '#555', 'text-anchor': 'middle'});
-        ft.textContent = INF + ' free';
-        svg.appendChild(ft);
-        var hitf = svgEl('rect', {x: cx - gw / 2 + 2, y: T + ph - 30, width: gw - 4, height: 44, fill: 'transparent', style: 'cursor:pointer'});
-        hitf.addEventListener('mouseenter', function(){
-          tipShow(tip, host, cx, T + ph - 22, W, H, row.id + ' ' + EMDASH + ' free (no allowance metering)');
+    var xtitle = svgEl('text', {x: L + pw / 2, y: T + ph + 40, 'font-size': 12, fill: '#555', 'text-anchor': 'middle'});
+    xtitle.textContent = 'Date';
+    svg.appendChild(xtitle);
+
+    if (days.length === 1) {
+      var bw = svgEl('rect', {x: L + 20, y: T + 12, width: 300, height: 28, fill: '#ffcc00', stroke: '#b8860b'});
+      svg.appendChild(bw);
+      var bt = svgEl('text', {x: L + 30, y: T + 31, 'font-size': 12, 'font-weight': 'bold', fill: '#5a3e00'});
+      bt.textContent = 'Only 1 snapshot day - not a trend.';
+      svg.appendChild(bt);
+    }
+
+    var breaks = {};
+    (spec.breaks || []).forEach(function(b){ breaks[b.day] = true; });
+    visible.forEach(function(s){
+      var seg = [];
+      function flushSeg(){
+        if (seg.length >= 2) {
+          var poly = seg.map(function(q){ return q[0] + ',' + q[1]; }).join(' ');
+          svg.appendChild(svgEl('polyline', {points: poly, fill: 'none', stroke: s.color, 'stroke-width': 1.8, 'stroke-dasharray': dashArray(s.dash)}));
+        }
+        seg.forEach(function(q){
+          marker(svg, s.marker, q[0], q[1], s.color);
+          if (days.length <= 12) {
+            var vt = svgEl('text', {x: q[0] + 5, y: q[1] - 5, 'font-size': 9, fill: s.color});
+            vt.textContent = fmtCap(q[2][1]);
+            svg.appendChild(vt);
+          }
+          var hit = svgEl('circle', {cx: q[0], cy: q[1], r: 11, fill: 'transparent', style: 'cursor:pointer'});
+          hit.addEventListener('mouseenter', function(){
+            tip.textContent = s.label + ' - ' + q[2][0] + ' - ' + fmtCap(q[2][1]) + ' std req/mo (plan ' + DATA.plan + ')';
+            var box = host.getBoundingClientRect();
+            tip.style.left = (q[0] / W * box.width) + 'px';
+            tip.style.top = (q[1] / H * box.height) + 'px';
+            tip.className = 'tip on';
+          });
+          hit.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
+          hit.addEventListener('click', function(ev){
+            ev.stopPropagation();
+            if (st.pin && st.pin.label === s.label && st.pin.day === q[2][0]) {
+              st.pin = null;
+            } else {
+              st.pin = {label: s.label, day: q[2][0], value: q[2][1], color: s.color, x: q[0], y: q[1]};
+            }
+            savePresetState(spec.name, st);
+            draw(idx);
+          });
+          svg.appendChild(hit);
         });
-        hitf.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
-        svg.appendChild(hitf);
-        return;
+        seg = [];
       }
-      row.values.forEach(function(v, k){
-        var plan = DATA.plans[k];
-        if (v == null || !planOn[plan]) { return; }
-        var h = ph * (v / axisMax);
-        var x = cx - (nplans * bw + (nplans - 1) * 3) / 2 + k * (bw + 3);
-        svg.appendChild(svgEl('rect', {x: x, y: T + ph - h, width: bw, height: h, fill: planColor(plan)}));
-        var hit = svgEl('rect', {x: x, y: T + ph - h - 4, width: bw, height: h + 4, fill: 'transparent', style: 'cursor:pointer'});
-        hit.addEventListener('mouseenter', function(){
-          tipShow(tip, host, x + bw / 2, T + ph - h, W, H, row.id + ' ' + EMDASH + ' ' + plan + ' allowance $' + num(v) + '/mo');
-        });
-        hit.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
-        svg.appendChild(hit);
+      s.points.forEach(function(p, k){
+        if (k > 0 && breaks[p[0]]) { flushSeg(); }
+        seg.push([xpos(days.indexOf(p[0])), Y(p[1]), p]);
       });
+      flushSeg();
     });
+
+    if (st.pin) {
+      var txt = st.pin.label + ' - ' + st.pin.day + ' - ' + fmtCap(st.pin.value);
+      var pw2 = Math.max(140, txt.length * 6.2);
+      var bx = Math.min(Math.max(st.pin.x + 8, L), W - pw2 - 8);
+      var by = Math.max(st.pin.y - 34, T + 4);
+      svg.appendChild(svgEl('rect', {x: bx, y: by, width: pw2, height: 22, rx: 4, fill: '#222', opacity: 0.92}));
+      var pt = svgEl('text', {x: bx + 8, y: by + 15, 'font-size': 11, fill: '#fff'});
+      pt.textContent = txt;
+      svg.appendChild(pt);
+    }
     host.appendChild(svg);
+
+    var notes = document.getElementById('breaks-' + idx);
+    if (notes) {
+      notes.innerHTML = '';
+      (spec.breaks || []).forEach(function(b){
+        var p = document.createElement('p');
+        p.textContent = b.note;
+        notes.appendChild(p);
+      });
+    }
+
+    var legend = document.getElementById('legend-' + idx);
+    legend.innerHTML = '';
+    spec.series.forEach(function(s){
+      var b = document.createElement('button');
+      if (st.hidden[s.label]) { b.className = 'off'; }
+      var sw = document.createElement('i');
+      sw.style.borderTopColor = s.color;
+      sw.style.borderTopStyle = s.dash && s.dash !== 'none' ? 'dashed' : 'solid';
+      b.appendChild(sw);
+      b.appendChild(document.createTextNode(s.label));
+      b.addEventListener('click', function(){ st.hidden[s.label] = !st.hidden[s.label]; savePresetState(spec.name, st); draw(idx); });
+      legend.appendChild(b);
+    });
   }
 
-  // Panel 2: standard-request capacity, log-scale dot plot. Solid dot = the
-  // configured plan, hollow dots = the other plans; each row is labelled with
-  // its burn ratio vs the preset's fast tier.
-  function drawCapacity(){
-    var pair = clearHost('host-capacity', 'tip-capacity');
-    var host = pair[0], tip = pair[1];
+  var TIERS = ['fast', 'medium', 'heavy'];
+  var tierOn = {fast: true, medium: true, heavy: true};
+  var GRAY = '#b3b3b3';
+
+  function allTiersOff(){
+    for (var i = 0; i < TIERS.length; i++) { if (tierOn[TIERS[i]]) { return false; } }
+    return true;
+  }
+  // None checked == everything coloured; otherwise a tier is greyed, never removed.
+  function dotColor(p){
+    return allTiersOff() || tierOn[p.tier] ? p.color : GRAY;
+  }
+
+  // Index vs capacity scatter: x = standard requests per month on the
+  // configured plan, LOG and REVERSED — the fewest requests sit at the right
+  // edge (right = heavier burn per request), the most capacity — and the
+  // free models' infinity — sit at the left edge. Labels carry the tier so
+  // the tier filter greys rather than reveals.
+  function drawScatterPanel(hostId, tipId, hatchId, pts, freePts, title){
+    var host = document.getElementById(hostId);
+    var tip = document.getElementById(tipId);
     if (!host) { return; }
-    var rows = DATA.capacity || [];
-    if (!rows.length) { return; }
-    var W = 1120, L = 214, R = 196, T = 56, B = 66;
-    var rowH = 24;
-    var ph = Math.max(rows.length * rowH, 120);
-    var H = T + ph + B;
-    var pw = W - L - R;
-    var lo = Infinity, hi = -Infinity;
-    rows.forEach(function(r){
-      r.caps.forEach(function(c){
-        if (c != null && c < lo) { lo = c; }
-        if (c != null && c > hi) { hi = c; }
-      });
-    });
-    lo = lo / 1.6;
-    hi = hi * 1.6;
-    var l0 = Math.log(lo) / Math.LN10, l1 = Math.log(hi) / Math.LN10;
-    function X(v){ return L + pw * ((Math.log(v) / Math.LN10) - l0) / (l1 - l0); }
-    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Standard-request capacity by model and plan'});
+    var old = host.querySelector('svg');
+    if (old) { host.removeChild(old); }
+    tip.className = 'tip';
+    var all = (pts || []).concat(freePts || []);
+    if (!all.length) { return; }
+    var W = 960, H = 470, L = 78, R = 150, T = 54, B = 96;
+    var pw = W - L - R, ph = H - T - B;
+    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': title});
     svg.appendChild(svgEl('rect', {x: 0, y: 0, width: W, height: H, fill: '#ffffff'}));
-    var e, gv;
-    for (e = Math.floor(l0); e <= Math.ceil(l1); e++) {
-      gv = Math.pow(10, e);
-      var gx = X(gv);
+    var ttl = svgEl('text', {x: L, y: 30, 'font-size': 18, 'font-weight': 'bold', fill: '#222'});
+    ttl.textContent = title;
+    svg.appendChild(ttl);
+
+    // Index window autoscaled to THIS panel's own dots (free markers included).
+    var rmin = Infinity, rmax = -Infinity;
+    all.forEach(function(p){ if (p.rating < rmin) { rmin = p.rating; } if (p.rating > rmax) { rmax = p.rating; } });
+    rmin = Math.floor(rmin / 10) * 10 - 10;
+    rmax = Math.ceil(rmax / 10) * 10 + 10;
+    function Y(v){ return T + ph * (1 - (v - rmin) / (rmax - rmin)); }
+    var caps = [];
+    (pts || []).forEach(function(p){ caps.push(p.sum); });
+    var xr = logRange(caps.length ? caps : [1]);
+    var xl0 = xr[0], xl1 = xr[1];
+    function X(v){ return L + pw * (1 - ((Math.log(v) / Math.LN10) - xl0) / (xl1 - xl0)); }
+
+    var i, gx, gy, gv;
+    for (i = Math.ceil(xl0); i <= Math.floor(xl1); i++) {
+      gv = Math.pow(10, i);
+      gx = X(gv);
       svg.appendChild(svgEl('line', {x1: gx, y1: T, x2: gx, y2: T + ph, stroke: '#eeeeee'}));
       var xl = svgEl('text', {x: gx, y: T + ph + 16, 'font-size': 10, fill: '#555', 'text-anchor': 'middle'});
       xl.textContent = thou(gv);
       svg.appendChild(xl);
     }
-    svg.appendChild(svgEl('line', {x1: L, y1: T, x2: L, y2: T + ph, stroke: '#333'}));
-    svg.appendChild(svgEl('line', {x1: L, y1: T + ph, x2: L + pw, y2: T + ph, stroke: '#333'}));
-    var xtitle = svgEl('text', {x: L + pw / 2, y: T + ph + 40, 'font-size': 12, fill: '#555', 'text-anchor': 'middle'});
-    xtitle.textContent = 'Standard requests per month (log scale)';
-    svg.appendChild(xtitle);
-    rows.forEach(function(r, i){
-      var y = T + rowH * (i + 0.5);
-      var isFast = r.id === DATA.fast;
-      var name = svgEl('text', {x: L - 10, y: y + 3.5, 'font-size': 10, fill: isFast ? '#111' : '#333', 'text-anchor': 'end', 'font-weight': isFast ? 'bold' : 'normal'});
-      name.textContent = r.id;
-      svg.appendChild(name);
-      DATA.plans.forEach(function(p, k){
-        var c = r.caps[k];
-        if (c == null) { return; }
-        var x = X(c);
-        var el;
-        if (k === 0) {
-          el = svgEl('circle', {cx: x, cy: y, r: 4.6, fill: planColor(p)});
-        } else {
-          el = svgEl('circle', {cx: x, cy: y, r: 4, fill: '#ffffff', stroke: planColor(p), 'stroke-width': 1.6});
-        }
-        el.addEventListener('mouseenter', function(){
-          tipShow(tip, host, x, y, W, H, r.id + ' ' + EMDASH + ' ' + p + ': ' + thou(c) + ' std requests/mo ' + EMDASH + ' ' + TIMES + num(r.ratio) + ' vs ' + (DATA.fast || '?'));
-        });
-        el.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
-        svg.appendChild(el);
-      });
-      var rl = svgEl('text', {x: L + pw + 12, y: y + 3.5, 'font-size': 9.5, fill: '#444'});
-      rl.textContent = TIMES + num(r.ratio) + ' vs ' + (DATA.fast || '?');
-      svg.appendChild(rl);
-    });
-    host.appendChild(svg);
-  }
-
-  // Panel 3: price vs ration, log-log bubbles. Bubble area is proportional to
-  // the configured plan's monthly allowance; the cheaper-per-token-yet-scarcer
-  // inversion between the preset's medium and heavy tiers is called out.
-  function drawPrice(){
-    var pair = clearHost('host-price', 'tip-price');
-    var host = pair[0], tip = pair[1];
-    if (!host) { return; }
-    var rows = DATA.price || [];
-    if (!rows.length) { return; }
-    var W = 1120, H = 560, L = 86, R = 216, T = 66, B = 66;
-    var pw = W - L - R, ph = H - T - B;
-    var xs = [], ys = [];
-    rows.forEach(function(r){ xs.push(r.in); ys.push(r.out); });
-    var xlo = Math.min.apply(null, xs) / 1.8, xhi = Math.max.apply(null, xs) * 1.8;
-    var ylo = Math.min.apply(null, ys) / 1.8, yhi = Math.max.apply(null, ys) * 1.8;
-    var xl0 = Math.log(xlo) / Math.LN10, xl1 = Math.log(xhi) / Math.LN10;
-    var yl0 = Math.log(ylo) / Math.LN10, yl1 = Math.log(yhi) / Math.LN10;
-    function X(v){ return L + pw * ((Math.log(v) / Math.LN10) - xl0) / (xl1 - xl0); }
-    function Y(v){ return T + ph * (1 - ((Math.log(v) / Math.LN10) - yl0) / (yl1 - yl0)); }
-    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Price vs ration bubbles'});
-    svg.appendChild(svgEl('rect', {x: 0, y: 0, width: W, height: H, fill: '#ffffff'}));
-    var e, gv;
-    for (e = Math.floor(xl0); e <= Math.ceil(xl1); e++) {
-      gv = Math.pow(10, e);
-      var gx = X(gv);
-      svg.appendChild(svgEl('line', {x1: gx, y1: T, x2: gx, y2: T + ph, stroke: '#eeeeee'}));
-      var xlt = svgEl('text', {x: gx, y: T + ph + 16, 'font-size': 10, fill: '#555', 'text-anchor': 'middle'});
-      xlt.textContent = '$' + num(gv);
-      svg.appendChild(xlt);
-    }
-    for (e = Math.floor(yl0); e <= Math.ceil(yl1); e++) {
-      gv = Math.pow(10, e);
-      var gy = Y(gv);
+    for (i = rmin; i <= rmax; i += 10) {
+      gy = Y(i);
       svg.appendChild(svgEl('line', {x1: L, y1: gy, x2: L + pw, y2: gy, stroke: '#eeeeee'}));
-      var ylt = svgEl('text', {x: L - 8, y: gy + 4, 'font-size': 10, fill: '#555', 'text-anchor': 'end'});
-      ylt.textContent = '$' + num(gv);
-      svg.appendChild(ylt);
+      var yl = svgEl('text', {x: L - 8, y: gy + 4, 'font-size': 10, fill: '#555', 'text-anchor': 'end'});
+      yl.textContent = String(Math.round(i));
+      svg.appendChild(yl);
     }
     svg.appendChild(svgEl('line', {x1: L, y1: T, x2: L, y2: T + ph, stroke: '#333'}));
     svg.appendChild(svgEl('line', {x1: L, y1: T + ph, x2: L + pw, y2: T + ph, stroke: '#333'}));
-    var xtitle = svgEl('text', {x: L + pw / 2, y: T + ph + 40, 'font-size': 12, fill: '#555', 'text-anchor': 'middle'});
-    xtitle.textContent = 'Input price (USD per 1M tokens, log)';
-    svg.appendChild(xtitle);
-    var ytitle = svgEl('text', {x: 24, y: T + ph / 2, 'font-size': 12, fill: '#555', transform: 'rotate(-90 24 ' + (T + ph / 2) + ')', 'text-anchor': 'middle'});
-    ytitle.textContent = 'Output price (USD per 1M tokens, log)';
-    svg.appendChild(ytitle);
-    var pos = {};
-    rows.forEach(function(r){
-      var x = X(r.in), y = Y(r.out);
-      pos[r.id] = {x: x, y: y};
-      var b = svgEl('circle', {cx: x, cy: y, r: r.r, fill: planColor(DATA.plan), opacity: 0.72, stroke: '#24409e', 'stroke-width': 1});
-      b.addEventListener('mouseenter', function(){
-        tipShow(tip, host, x, y, W, H, r.id + ' ' + EMDASH + ' in $' + num(r.in) + ' / out $' + num(r.out) + ' per 1M ' + EMDASH + ' ' + DATA.plan + ' allowance $' + thou(r.allowance) + '/mo');
+    var xt = svgEl('text', {x: L + pw / 2, y: T + ph + 36, 'font-size': 12, fill: '#555', 'text-anchor': 'middle'});
+    xt.textContent = 'Standard requests per month (log, reversed) ' + EMDASH + ' plan ' + DATA.plan;
+    svg.appendChild(xt);
+    var yt = svgEl('text', {x: 20, y: T + ph / 2, 'font-size': 12, fill: '#555', transform: 'rotate(-90 20 ' + (T + ph / 2) + ')', 'text-anchor': 'middle'});
+    yt.textContent = 'Agent Arena Index';
+    svg.appendChild(yt);
+
+    // Pareto frontier over PICKS only; alternatives never join it. More
+    // capacity AND at least the same index dominates; the survivors sort by
+    // ascending capacity (ties by descending index), which on the REVERSED
+    // axis draws right-to-left.
+    var picks = pts.filter(function(p){ return p.kind === 'pick'; });
+    var front = [];
+    picks.forEach(function(p){
+      var dominated = picks.some(function(q){
+        return q !== p && q.sum >= p.sum && q.rating >= p.rating && (q.sum > p.sum || q.rating > p.rating);
       });
-      b.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
-      svg.appendChild(b);
-      var lab = svgEl('text', {x: x + r.r + 4, y: y + 3, 'font-size': 9, fill: '#333'});
-      lab.textContent = r.id;
+      if (!dominated) { front.push(p); }
+    });
+    front.sort(function(a, b){ return a.sum - b.sum || b.rating - a.rating; });
+    if (front.length >= 2) {
+      var poly = front.map(function(p){ return X(p.sum) + ',' + Y(p.rating); }).join(' ');
+      svg.appendChild(svgEl('polyline', {points: poly, fill: 'none', stroke: '#555', 'stroke-width': 1.6, 'stroke-dasharray': '6 4'}));
+    }
+
+    // Free models: hatched infinity markers at the LEFT edge — the
+    // infinite-capacity end of the reversed axis. Never points, never the
+    // frontier; positioned by their Agent Arena Index.
+    if (freePts && freePts.length) {
+      var defs = svgEl('defs', {});
+      var pat = svgEl('pattern', {id: hatchId, width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)'});
+      pat.appendChild(svgEl('rect', {width: 5, height: 5, fill: '#f2f2f2'}));
+      pat.appendChild(svgEl('line', {x1: 0, y1: 0, x2: 0, y2: 5, stroke: '#9a9a9a', 'stroke-width': 1.4}));
+      defs.appendChild(pat);
+      svg.appendChild(defs);
+      freePts.forEach(function(p){
+        var y = Y(p.rating);
+        var x = L + 12;
+        svg.appendChild(svgEl('rect', {x: x - 9, y: y - 6, width: 18, height: 12, fill: 'url(#' + hatchId + ')', stroke: '#9a9a9a', 'stroke-width': 0.8}));
+        var lab = svgEl('text', {x: x + 13, y: y + 3, 'font-size': 8, fill: '#555'});
+        lab.textContent = p.model + ' ' + INF + ' #' + p.rank;
+        svg.appendChild(lab);
+        var hit = svgEl('rect', {x: x - 12, y: y - 11, width: 30, height: 22, fill: 'transparent', style: 'cursor:pointer'});
+        hit.addEventListener('mouseenter', function(){
+          tip.textContent = p.vendor + ' / ' + p.tier + ' - ' + p.model + (p.effort ? ' (' + p.effort + ')' : '') + ' - free (' + INF + ' capacity, never a point) - index ' + p.rating + ' - #' + p.rank;
+          var box = host.getBoundingClientRect();
+          tip.style.left = (x / W * box.width) + 'px';
+          tip.style.top = (y / H * box.height) + 'px';
+          tip.className = 'tip on';
+        });
+        hit.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
+        svg.appendChild(hit);
+      });
+    }
+
+    (pts || []).forEach(function(p){
+      var x = X(p.sum), y = Y(p.rating);
+      var thin = p.kind === 'alt';
+      var r = thin ? 3.2 : 5;
+      var col = dotColor(p);
+      var el;
+      el = svgEl('circle', {cx: x, cy: y, r: r, fill: col, stroke: col});
+      if (col === GRAY) { el.setAttribute('opacity', '0.85'); }
+      el.addEventListener('mouseenter', function(){
+        tip.textContent = p.vendor + ' / ' + p.tier + ' - ' + p.model + (p.effort ? ' (' + p.effort + ')' : '') + ' - ' + fmtCap(p.sum) + ' std req/mo (plan ' + DATA.plan + ') - index ' + p.rating + ' - #' + p.rank + (thin ? ' - alternative' : '');
+        var box = host.getBoundingClientRect();
+        tip.style.left = (x / W * box.width) + 'px';
+        tip.style.top = (y / H * box.height) + 'px';
+        tip.className = 'tip on';
+      });
+      el.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
+      svg.appendChild(el);
+      var lab = svgEl('text', {x: x + (thin ? 6 : 8), y: y + 3, 'font-size': thin ? 8 : 9, fill: '#333'});
+      lab.textContent = p.model + ' #' + p.rank + ' ' + MIDDOT + ' ' + p.tier;
       svg.appendChild(lab);
     });
-    if (DATA.callout && pos[DATA.callout.richer] && pos[DATA.callout.cheaper]) {
-      var a = pos[DATA.callout.richer], c = pos[DATA.callout.cheaper];
-      svg.appendChild(svgEl('line', {x1: a.x, y1: a.y, x2: c.x, y2: c.y, stroke: '#b8860b', 'stroke-width': 1.4, 'stroke-dasharray': '5 4'}));
-      var bx = L + 14, by = T + 12;
-      var bw = 322, bh = DATA.callout.lines.length * 15 + 12;
-      svg.appendChild(svgEl('rect', {x: bx, y: by, width: bw, height: bh, rx: 5, fill: '#ffcc00', stroke: '#b8860b', 'stroke-width': 1.2, opacity: 0.96}));
-      DATA.callout.lines.forEach(function(line, k){
-        var lt = svgEl('text', {x: bx + 10, y: by + 21 + k * 15, 'font-size': 11, fill: '#5a3e00'});
-        lt.textContent = line;
-        svg.appendChild(lt);
-      });
-    }
-    var lx = L + pw + 18;
-    var lh = svgEl('text', {x: lx, y: T + 2, 'font-size': 11, 'font-weight': 'bold', fill: '#222'});
-    lh.textContent = DATA.plan + ' allowance';
-    svg.appendChild(lh);
-    (DATA.bubble_legend || []).forEach(function(entry, k){
-      var ly = T + 34 + k * 46;
-      svg.appendChild(svgEl('circle', {cx: lx + entry.r + 2, cy: ly, r: entry.r, fill: planColor(DATA.plan), opacity: 0.72, stroke: '#24409e', 'stroke-width': 1}));
-      var t = svgEl('text', {x: lx + entry.r * 2 + 12, y: ly + 4, 'font-size': 10, fill: '#333'});
-      t.textContent = '$' + thou(entry.allowance) + '/mo';
-      svg.appendChild(t);
+
+    var lx = L + pw + 16;
+    var lt = svgEl('text', {x: lx, y: T + 4, 'font-size': 11, 'font-weight': 'bold', fill: '#222'});
+    lt.textContent = 'Vendor';
+    svg.appendChild(lt);
+    (DATA.scatter_vendors || []).forEach(function(v, k){
+      var ry = T + 22 + k * 16;
+      svg.appendChild(svgEl('circle', {cx: lx + 5, cy: ry - 4, r: 4, fill: v.color}));
+      var vt = svgEl('text', {x: lx + 16, y: ry, 'font-size': 10, fill: '#333'});
+      vt.textContent = v.vendor;
+      svg.appendChild(vt);
     });
     host.appendChild(svg);
   }
 
-  function bindPlanLegend(){
-    var legend = document.getElementById('legend-plans');
-    if (!legend) { return; }
-    legend.innerHTML = '';
-    var saved = (UI.plans && typeof UI.plans === 'object') ? UI.plans : null;
-    DATA.plans.forEach(function(p, idx){
-      planOn[p] = saved ? !!saved[p] : true;
-      var b = document.createElement('button');
-      if (!planOn[p]) { b.className = 'off'; }
-      var sw = document.createElement('i');
-      sw.style.borderTopColor = planColor(p);
-      b.appendChild(sw);
-      b.appendChild(document.createTextNode(p));
-      b.addEventListener('click', function(){
-        planOn[p] = !planOn[p];
-        if (!UI.plans) { UI.plans = {}; }
-        UI.plans[p] = planOn[p];
-        saveUI();
-        refreshPlanLegend();
-        drawAllowance();
-      });
-      legend.appendChild(b);
-    });
+  function renderScatterPanels(){
+    drawScatterPanel('host-scatter', 'tip-scatter', 'hatch-scatter', DATA.scatter || [], [], 'Index vs capacity ' + EMDASH + ' matrix picks');
+    drawScatterPanel('host-combined', 'tip-combined', 'hatch-combined', DATA.combined || [], DATA.free || [], 'Index vs capacity ' + EMDASH + ' matrix picks + alternatives');
   }
-  function refreshPlanLegend(){
-    var legend = document.getElementById('legend-plans');
-    if (!legend) { return; }
-    var buttons = legend.querySelectorAll('button');
-    DATA.plans.forEach(function(p, idx){
-      if (buttons[idx]) { buttons[idx].className = planOn[p] ? '' : 'off'; }
-    });
+
+  function bindTierFilter(){
+    var box = document.getElementById('tier-filter-controls');
+    if (!box) { return; }
+    var inputs = box.querySelectorAll('input[data-tier]');
+    var saved = (UI.tiers && typeof UI.tiers === 'object') ? UI.tiers : null;
+    // Restore before binding so the first scatter render uses the saved filter.
+    for (var r = 0; r < inputs.length; r++) {
+      var tname = inputs[r].getAttribute('data-tier');
+      if (saved && Object.prototype.hasOwnProperty.call(saved, tname)) {
+        inputs[r].checked = !!saved[tname];
+      }
+      tierOn[tname] = inputs[r].checked;
+    }
+    for (var i = 0; i < inputs.length; i++) {
+      (function(input){
+        input.addEventListener('change', function(){
+          var t = input.getAttribute('data-tier');
+          tierOn[t] = input.checked;
+          if (!UI.tiers) { UI.tiers = {}; }
+          UI.tiers[t] = input.checked;
+          saveUI();
+          renderScatterPanels();
+        });
+      })(inputs[i]);
+    }
   }
-  bindPlanLegend();
-  drawAllowance();
-  drawCapacity();
-  drawPrice();
+
+  // Live-preview auto-refresh: off unless the viewer ticked it. Saves its own
+  // state in the shared store; the timer never reloads a hidden tab.
+  function bindAutoRefresh(){
+    var box = document.getElementById('autorefresh');
+    if (!box) { return; }
+    if (UI.autorefresh) { box.checked = true; }
+    function tick(){
+      if (!box.checked) { return; }
+      if (document.visibilityState !== 'visible') { return; }
+      location.reload();
+    }
+    var timer = null;
+    function arm(){
+      if (timer) { clearInterval(timer); timer = null; }
+      if (box.checked) { timer = setInterval(tick, 120000); }
+    }
+    box.addEventListener('change', function(){
+      UI.autorefresh = box.checked;
+      saveUI();
+      arm();
+    });
+    arm();
+  }
+
+  DATA.presets.forEach(function(spec, idx){ draw(idx); });
+  bindTierFilter();
+  bindAutoRefresh();
+  renderScatterPanels();
 })();
 </script>
 </body></html>
 """
+
+
+def go_chart_sections(data):
+    """The `<section>` blocks for one go day: scatters, preset panels, caveat."""
+    plan = data["plan"]
+    counts = data.get("counts") or {}
+    sections = []
+    sections.append('<section id="scatter">')
+    sections.append('<h2>Index vs capacity &mdash; matrix picks</h2>')
+    sections.append('<div class="tierfilter" id="tier-filter-controls">'
+                    '<span class="tierfilter-label">Tier filter (grays out, never removes):</span>'
+                    '<label><input type="checkbox" data-tier="fast" checked> fast</label>'
+                    '<label><input type="checkbox" data-tier="medium" checked> medium</label>'
+                    '<label><input type="checkbox" data-tier="heavy" checked> heavy</label>'
+                    '</div>')
+    sections.append('<div class="host" id="host-scatter"><div class="tip" id="tip-scatter"></div></div>')
+    sections.append('<p class="sub">One point per filled matrix cell. x = standard '
+                    'requests per month on the %s plan, log scale, REVERSED '
+                    '&mdash; right = heavier burn per request; y = Agent Arena '
+                    'Index. Labels carry the tier, so the filter above grays '
+                    'out non-selected tiers on both scatter charts. Free models '
+                    'are hatched &infin; markers, never points.'
+                    % saxutils.escape(plan))
+    sections.append('</section>')
+    sections.append('<section id="combined">')
+    sections.append('<h2>Index vs capacity &mdash; matrix picks + alternatives</h2>')
+    sections.append('<div class="host" id="host-combined"><div class="tip" id="tip-combined"></div></div>')
+    if data.get("scatter_alts") or data.get("free"):
+        sections.append('<p class="sub">Small solid dots are the same-vendor, '
+                        'same-tier alternatives from <code>## Alternatives</code>; '
+                        'picks keep their size. The dashed frontier is computed '
+                        'over picks only. Hatched &infin; markers at the left '
+                        'edge are free models &mdash; ranked, never plotted as '
+                        'points.</p>')
+    else:
+        sections.append('<p class="sub">no alternatives recorded for this day</p>')
+    sections.append('</section>')
+    for idx, spec in enumerate(sorted(data["presets"], key=lambda s: s["name"])):
+        sections.append('<section id="%s">' % chart_slug(spec["name"]))
+        sections.append('<h2>%s &mdash; preset trend</h2>'
+                        % saxutils.escape(spec["name"]))
+        sections.append('<div class="legend" id="legend-%d"></div>' % idx)
+        sections.append('<div class="host" id="host-%d"><div class="tip" id="tip-%d"></div></div>'
+                        % (idx, idx))
+        sections.append('<div class="breaks" id="breaks-%d"></div>' % idx)
+        sections.append('<p class="sub">y: standard requests per month &mdash; '
+                        'plan %s, log scale; one polyline per tier model with '
+                        'the manifest vendor_styles. A manifest plan/profile '
+                        'change between days breaks a series (visible gap + '
+                        'note) &mdash; capacity is never spliced across a '
+                        'config change.</p>' % saxutils.escape(plan))
+        sections.append('</section>')
+    sections.append('<section id="caveat">')
+    sections.append('<h2>Rate-cap caveat &amp; exclusions</h2>')
+    sections.append('<div class="caveat"><strong>Rate-cap caveat.</strong> '
+                    'Capacity is allowance-limited, not throughput: it assumes '
+                    'the monthly allowance binds before any rate limit. The '
+                    'published 5-hour caps are estimates (HTML-only), are not '
+                    'scraped, and are not charted.</div>')
+    sections.append('<p class="sub">Excluded from the scatter panels: %d free '
+                    'model(s) (%s &mdash; &infin; markers where ranked), %d '
+                    'unranked chat/decision model(s) (no Agent Arena row), %d '
+                    'embedding model(s).'
+                    % (counts.get("free", 0),
+                       saxutils.escape(", ".join(data.get("free_ids") or [])
+                                       or "none"),
+                       counts.get("unranked", 0),
+                       counts.get("embeddings", 0)))
+    sections.append('</section>')
+    return sections
 
 
 def go_charts_html(data):
@@ -3133,54 +3555,10 @@ def go_charts_html(data):
     payload = json.dumps(data, sort_keys=True, separators=(",", ":"),
                          ensure_ascii=False)
     payload = payload.replace("<", "\\u003c")
-    plan = data["plan"]
-    plans = data["plans"]
-    fast = data.get("fast")
-    free_ids = data.get("free_ids") or []
-    callout = data.get("callout") or {}
-    others = " / ".join(p for p in plans if p != plan) or "none"
-    sections = []
-    sections.append('<section id="allowance">')
-    sections.append('<h2>1 \u2022 Monthly allowance by model \u00d7 plan '
-                    '&mdash; USD, linear axis</h2>')
-    sections.append('<div class="legend" id="legend-plans"></div>')
-    sections.append('<div class="host" id="host-allowance">'
-                    '<div class="tip" id="tip-allowance"></div></div>')
-    sections.append('<p class="sub">Grouped bars: %s allowance, USD per month. '
-                    'Models sorted by %s allowance, descending; free models '
-                    '(no allowance metering) are hatched \u221e markers, not '
-                    'bars. Click a legend entry to hide or show one plan.'
-                    % (" / ".join(plans), saxutils.escape(plan)))
-    sections.append('</section>')
-    sections.append('<section id="capacity">')
-    sections.append('<h2>2 \u2022 Standard-request capacity &mdash; log scale</h2>')
-    sections.append('<div class="host" id="host-capacity">'
-                    '<div class="tip" id="tip-capacity"></div></div>')
-    sections.append('<p class="sub">Capacity = allowance \u00f7 the profile cost '
-                    'of one standard request. Solid dot: %s (the configured '
-                    'plan); hollow dots: %s. Each row is labelled \u00d7N vs '
-                    '%s. Free models are excluded (\u221e capacity): %s.'
-                    % (saxutils.escape(plan), saxutils.escape(others),
-                       saxutils.escape(fast or EM_DASH),
-                       saxutils.escape(", ".join(free_ids)) or "none"))
-    sections.append('</section>')
-    sections.append('<section id="price">')
-    sections.append('<h2>3 \u2022 Price vs ration &mdash; log-log bubbles</h2>')
-    sections.append('<div class="host" id="host-price">'
-                    '<div class="tip" id="tip-price"></div></div>')
-    sections.append('<p class="sub">x: input USD per 1M tokens; y: output USD '
-                    'per 1M tokens; bubble area \u221d %s monthly allowance. '
-                    'Decision and embedding models (output price $0) and free '
-                    'models sit off the log axes.'
-                    % saxutils.escape(plan))
-    if callout:
-        sections.append('<p class="sub">Callout: %s'
-                        % saxutils.escape(callout.get("text") or ""))
-    sections.append('</section>')
     html = GO_HTML_TEMPLATE.replace("__DAY__", data["day"])
-    html = html.replace("__PLAN__", saxutils.escape(plan))
+    html = html.replace("__PLAN__", saxutils.escape(str(data.get("plan") or "")))
     html = html.replace("__PROVENANCE__", saxutils.escape(data.get("provenance") or ""))
-    html = html.replace("__SECTIONS__", "\n".join(sections))
+    html = html.replace("__SECTIONS__", "\n".join(go_chart_sections(data)))
     html = html.replace("__DATA__", payload)
     return html
 
@@ -3191,7 +3569,8 @@ REPORT_DISPATCH = {}  # provider id -> handler; routerai is the default path
 def cmd_report_go(args):
     """Write report.md + charts.html + the overrides file for the go pack.
 
-    Offline: everything is read from data/go.db + pools.yml + the manifest.
+    Offline: everything is read from data/go.db + pools.yml + the manifest
+    (plus the day's raw archive, for the canonical vendor join).
     Deterministic: no timestamps, no network, stable orderings. The wired go
     rule set runs first and fails loud — no files are written when a rule
     fires. Exit codes mirror `report`: 0 no changes, 1 a pooled model's price
@@ -3199,6 +3578,7 @@ def cmd_report_go(args):
     """
     pack = active_provider()
     manifest = load_manifest(pack)
+    cfg = load_config()
     con = go_connect()
     try:
         days = [row[0] for row in con.execute(
@@ -3208,11 +3588,14 @@ def cmd_report_go(args):
             return 2
         day = days[-1]
         models = go_load_models(con, day)
+        fetched_row = con.execute(
+            "SELECT fetched_at_utc FROM go_snapshot WHERE day=?", (day,)).fetchone()
         prev_by_id = {}
         if len(days) >= 2:
             prev_by_id = {m["id"]: m for m in go_load_models(con, days[-2])}
     finally:
         con.close()
+    fetched_at = fetched_row[0] if fetched_row else None
 
     models_by_id = {m["id"]: m for m in models}
     pools = go_load_pools()
@@ -3232,6 +3615,32 @@ def cmd_report_go(args):
     if complete:
         overrides_text = build_go_overrides_text(manifest, complete,
                                                  models_by_id, provenance)
+
+    # The matrix is computed ONCE and rendered everywhere below: the
+    # Capacity matrix table, ## Alternatives, both scatter panels and the
+    # Selection audit all read the same cell/cellinfo.
+    canonical = go_canonical_map(day, fetched_at)
+    matrix = go_matrix_data(cfg, manifest, models, canonical)
+    cell, source, cellinfo = matrix["cell"], matrix["source"], matrix["cellinfo"]
+    arena = matrix["arena"]
+    tier_order = list(cfg["tier_order"])
+    vendors = list(cfg["display_vendor_order"])
+    vendor_map = manifest.get("vendor_map") or {}
+    stale_after = int(cfg.get("stale_after_days", 28))
+
+    def model_vendor_id(m):
+        slug = go_vendor_slug(vendor_map, canonical.get(m["id"]))
+        return go_vendor_id(slug, m["id"]) if slug else None
+
+    def model_best(m):
+        vid = model_vendor_id(m)
+        return arena_of(arena, vid) if vid else None
+
+    def model_matrix_tier(m):
+        vid = model_vendor_id(m)
+        return classify_model(cfg, vid or m["id"], m["name"])
+
+    cap_by_id = {r["id"]: r["sum"] for r in matrix["rows"]}
 
     # --- changes since the previous day (pooled models only) ---------------
     n_changes = 0
@@ -3305,77 +3714,121 @@ def cmd_report_go(args):
                % (len(models),
                   ", ".join("%d %s" % (kinds[k], k) for k in sorted(kinds)),
                   len(free_ids), ", ".join(free_ids)))
+    out.append("- Ranking source: %s \u2014 Agent Arena Index (snapshot %s), "
+               "joined through `providers/%s/data/arena_aliases.csv` "
+               "(%d rows \u2192 %d resolved ids / %d unranked)"
+               % (cfg.get("arena_ranking_source",
+                          "https://arena.ai/leaderboard/agent"),
+                  matrix["arena_snapshot"] or "UNDATED", pack.id,
+                  matrix["alias_rows"], matrix["resolved_ids"],
+                  len(matrix["unranked"])))
+    out.append("- Vendor join: canonical_id prefixes from the day's raw "
+               "archive through the manifest `vendor_map` \u2014 never id "
+               "substrings; a model without a canonical_id resolves to "
+               "vendor unknown and is never a cell pick.")
+    stale_days = staleness_days(matrix["arena_snapshot"], day)
+    if stale_days is not None and stale_days > stale_after:
+        out.append("")
+        out.append("> \u26a0 **Agent Arena snapshot is %d days old** "
+                   "(\u2026%s, threshold %d). Re-fetch `%s` and re-run "
+                   "`arena_import.py` before trusting these ranks."
+                   % (stale_days, matrix["arena_snapshot"], stale_after,
+                      cfg.get("arena_ranking_source",
+                              "https://arena.ai/leaderboard/agent")))
     out.append("")
     if len(days) == 1:
         out.append("> Only 1 snapshot day so far \u2014 this is a single date, "
                    "never a trend.")
         out.append("")
 
-    out.append("## Models \u2014 USD per 1M tokens; allowance per plan; "
-               "capacity on %s" % plan)
+    # Cell-format legend
+    out.append("## Cell format")
     out.append("")
-    out.append("Capacity = the %s allowance \u00f7 the profile cost of one "
-               "standard request (%s in / %s out) \u2014 standard requests per "
-               "month. Burn = allowance burn per standard request as a ratio "
-               "of the preset's fast tier (%s). Prices as fetched; peak "
-               "multipliers are catalogue entries, never applied to the "
-               "headline numbers."
-               % (plan, _go_tokens_label(profile["input_tokens"]),
-                  _go_tokens_label(profile["output_tokens"]),
-                  fast["id"] if fast else "none configured"))
+    out.append("A cell is filled by the **best Agent Arena Index among that "
+               "vendor's eligible ranked chat/decision models classified "
+               "into that tier** \u2014 no ceilings: a ceiling protects a "
+               "wallet, and a subscription has none. Class is declared per "
+               "provider in the shared `data/model_tiers.json` "
+               "(`tier_keywords` + `provider_tiers`); eligibility is the "
+               "preset-candidacy predicate: `monthly_usage[%s] > 0`, not "
+               "`limited_regions`, not `training`. Free and region-blocked "
+               "models never win a cell; they may appear under "
+               "`## Alternatives` with a hatched \u221e marker." % plan)
     out.append("")
-    headers = (["Model", "Type", "In $/1M", "Out $/1M"]
-               + ["%s $/mo" % p for p in manifest["plans"]]
-               + ["Capacity (%s)" % plan, "Burn vs fast", "Peak", "Flags",
-                  "Effort"])
-    table_rows = []
-    for m in models:
-        usage = m.get("monthly_usage") or {}
-        go_usage = usage.get(plan)
-        caps_txt = EM_DASH
-        burn_txt = EM_DASH
-        if m.get("monthly_usage") is None:
-            caps_txt = "\u221e"
-        elif go_usage:
-            caps_txt = "{:,}".format(
-                int(go_fmt_capacity(go_capacity(m, plan, profile))))
-            if fast is not None:
-                burn_txt = go_fmt_ratio(go_burn_ratio(m, fast, plan, profile))
-        effort = m.get("effort")
-        table_rows.append(
-            [m["id"], str(m.get("type") or EM_DASH),
-             go_fmt_usd(m.get("input_price")),
-             go_fmt_usd(m.get("output_price"))]
-            + [go_fmt_usd_allowance(Decimal(str(usage[p])))
-               if usage.get(p) is not None else EM_DASH
-               for p in manifest["plans"]]
-            + [caps_txt, burn_txt, go_multiplier_note(m) or EM_DASH,
-               go_flags_cell(m),
-               "/".join(effort) if effort else EM_DASH])
-    out.append(md_table(headers, table_rows))
+    out.append("- A cell is `model (index, #rank)`.")
+    out.append("- `<model>` is the catalogue name with the vendor prefix "
+               "stripped (e.g. `Claude Haiku 5.5`).")
+    out.append("- `#rank` is the contender's Agent Arena Index rank; "
+               "`index` is that contender's Agent Arena Index. Effort "
+               "(`Max`/`High`/`Low`) is part of a contender's identity, so "
+               "two efforts of one model compete as two models.")
+    out.append("- An empty cell renders as `\u2014`: no Agent Arena-ranked "
+               "eligible model of that class for that vendor \u2014 an "
+               "honest empty, not a gap.")
     out.append("")
-    peak_ids = sorted(m["id"] for m in models if go_multiplier_note(m))
-    if peak_ids:
-        out.append("> Peak column: time-of-day multipliers as fetched (%s) "
-                   "\u2014 the headline numbers use base prices."
-                   % ", ".join(peak_ids))
-        out.append("")
 
-    out.append("## Presets \u2014 pools.yml on plan %s" % plan)
+    # Preset pools FIRST: this is the "what I actually run" view.
+    out.append("## Preset pools \u2014 standard requests per month (plan %s)"
+               % plan)
     out.append("")
     if complete or partial:
         preset_rows = []
+
+        def pool_models_cell(pool):
+            parts = []
+            for tier in tier_order:
+                entry = pool.get(tier) or {}
+                if not entry.get("model"):
+                    parts.append("%s: %s" % (tier, EM_DASH))
+                    continue
+                mark = ""
+                m = models_by_id.get(entry["model"])
+                if m is not None:
+                    mtier = model_matrix_tier(m)
+                    if mtier != tier:
+                        mark = " (matrix: %s)" % mtier
+                effort = entry.get("effort")
+                parts.append("%s: %s%s%s"
+                             % (tier, entry["model"],
+                                (" @" + effort) if effort else "", mark))
+            return " \u2192 ".join(parts)
+
+        def pool_capacity_cell(pool):
+            parts = []
+            for tier in tier_order:
+                entry = pool.get(tier) or {}
+                m = models_by_id.get(entry.get("model") or "")
+                if m is None or not (m.get("monthly_usage") or {}).get(plan):
+                    parts.append(EM_DASH)
+                    continue
+                parts.append(go_cap_txt(go_capacity(m, plan, profile)))
+            return " / ".join(parts)
+
         for name, pool in complete + partial:
             if go_pool_complete(pool):
                 burn_txt = go_burn_cell(pool, models_by_id, plan, profile)
+                cap_txt = pool_capacity_cell(pool)
             else:
                 missing = [t for t in GO_TIERS
                            if not (pool.get(t) or {}).get("model")]
                 burn_txt = "incomplete: missing %s" % ", ".join(missing)
-            preset_rows.append([name, go_preset_models_cell(pool), burn_txt,
-                                 pool.get("notes") or ""])
+                cap_txt = EM_DASH
+            preset_rows.append([name, pool_models_cell(pool), cap_txt,
+                                burn_txt, pool.get("notes") or ""])
         out.append(md_table(["Preset", "Models (fast \u2192 medium \u2192 heavy)",
+                             "Capacity (%s)" % plan,
                              "Burn vs fast (%s)" % plan, "Notes"], preset_rows))
+        out.append("")
+        out.append("> Capacity = the %s allowance \u00f7 the profile cost of "
+                   "one standard request (%s in / %s out) \u2014 standard "
+                   "requests per month. Burn is the allowance one standard "
+                   "request eats, as a ratio of the pool's fast tier "
+                   "(unrounded derivation, 2 decimals at emit). A "
+                   "`(matrix: \u2026)` mark names a preset model whose "
+                   "shared-rule tier differs from the tier the preset ships "
+                   "it in \u2014 the divergence is stated under `## Notes`."
+                   % (plan, _go_tokens_label(profile["input_tokens"]),
+                      _go_tokens_label(profile["output_tokens"])))
         out.append("")
     else:
         out.append("No presets configured. Add one to "
@@ -3400,9 +3853,284 @@ def cmd_report_go(args):
     out.append("> The generated presets carry no costRatio keys, so these "
                "plugin defaults are exactly what the router enforces; the "
                "burn ratios above are the honest economics for the human "
-               "reading this report, not a router input.")
+               "reading this report, not a router input. No config is set "
+               "or suggested anywhere.")
     out.append("")
 
+    # Capacity matrix (one table): the Sum-matrix analog for a subscription.
+    def cell_text(tier, vendor):
+        mid = cell.get((tier, vendor))
+        if not mid:
+            return EM_DASH
+        info = cellinfo.get((tier, vendor)) or {}
+        name = short_name(matrix["meta"].get(mid, {}).get("name", mid))
+        rating = info.get("rating")
+        rank = info.get("rank")
+        if rating is None or rank is None:
+            return name
+        return "%s (%.1f, #%d)" % (name, rating, rank)
+
+    out.append("## Capacity matrix \u2014 tier \u00d7 vendor picks")
+    out.append("")
+    header = ["Tier"] + vendors
+    body = []
+    for tier in tier_order:
+        body.append([tier] + [cell_text(tier, vendor) for vendor in vendors])
+    out.append(md_table(header, body))
+    out.append("")
+    n_cells_filled = len(cell)
+    n_cells_total = len(tier_order) * len(vendors)
+    out.append("> Each cell is `model (index, #rank)` \u2014 the best Agent "
+               "Arena Index among that vendor's eligible ranked chat/decision "
+               "models classified into that tier. Cells filled: %d / %d; a "
+               "vendor with no such model in a tier is an honest empty "
+               "(`\u2014`). Full picks, priced alternatives and the \u221e "
+               "models are under `## Alternatives`."
+               % (n_cells_filled, n_cells_total))
+    out.append("")
+
+    # Models: the full catalogue, prices as fetched, capacity, arena columns.
+    out.append("## Models")
+    out.append("")
+    out.append("Capacity = the %s allowance \u00f7 the profile cost of one "
+               "standard request (%s in / %s out) \u2014 standard requests per "
+               "month. Burn = allowance burn per standard request as a ratio "
+               "of the preset's fast tier (%s). Prices as fetched; peak "
+               "multipliers are catalogue entries, never applied to the "
+               "headline numbers."
+               % (plan, _go_tokens_label(profile["input_tokens"]),
+                  _go_tokens_label(profile["output_tokens"]),
+                  fast["id"] if fast else "none configured"))
+    out.append("")
+    headers = (["Model", "Type", "In $/1M", "Out $/1M"]
+               + ["%s $/mo" % p for p in manifest["plans"]]
+               + ["Capacity (%s)" % plan, "Burn vs fast", "Peak", "Flags",
+                  "Effort", "Arena Index", "Rank"])
+    table_rows = []
+    for m in models:
+        usage = m.get("monthly_usage") or {}
+        go_usage = usage.get(plan)
+        caps_txt = EM_DASH
+        burn_txt = EM_DASH
+        if m.get("monthly_usage") is None:
+            caps_txt = "\u221e"
+        elif go_usage:
+            caps_txt = "{:,}".format(
+                int(go_fmt_capacity(go_capacity(m, plan, profile))))
+            if fast is not None:
+                burn_txt = go_fmt_ratio(go_burn_ratio(m, fast, plan, profile))
+        best = model_best(m)
+        idx_txt = ("%.1f" % best["rating"]) if best else EM_DASH
+        rank_txt = (str(best["rank"])) if best else EM_DASH
+        effort = m.get("effort")
+        table_rows.append(
+            [m["id"], str(m.get("type") or EM_DASH),
+             go_fmt_usd(m.get("input_price")),
+             go_fmt_usd(m.get("output_price"))]
+            + [go_fmt_usd_allowance(Decimal(str(usage[p])))
+               if usage.get(p) is not None else EM_DASH
+               for p in manifest["plans"]]
+            + [caps_txt, burn_txt, go_multiplier_note(m) or EM_DASH,
+               go_flags_cell(m),
+               "/".join(effort) if effort else EM_DASH,
+               idx_txt, rank_txt])
+    out.append(md_table(headers, table_rows))
+    out.append("")
+    peak_ids = sorted(m["id"] for m in models if go_multiplier_note(m))
+    if peak_ids:
+        out.append("> Peak column: time-of-day multipliers as fetched (%s) "
+                   "\u2014 the headline numbers use base prices."
+                   % ", ".join(peak_ids))
+        out.append("")
+
+    # Alternatives: one paragraph per vendor, grouped by tier.
+    out.append("## Alternatives")
+    out.append("")
+    out.append("Same-vendor, same-tier, ranked, non-pick models. Eligible "
+               "alternatives lost their cell to a better-ranked pick; free "
+               "and region-blocked models appear with a hatched \u221e "
+               "marker and never won a cell.")
+    out.append("")
+    free_by_key = {}
+    for entry in matrix["free_alts"]:
+        free_by_key.setdefault((entry["tier"], entry["vendor"]), []).append(entry)
+    for vendor in vendors:
+        out.append("### %s" % vendor)
+        out.append("")
+        for tier in tier_order:
+            key = (tier, vendor)
+            mid = cell.get(key)
+            info = cellinfo.get(key) or {}
+            if mid:
+                name = display_name(cfg, mid,
+                                   short_name(matrix["meta"].get(mid, {})
+                                              .get("name", mid)))
+                effort = info.get("effort") or ""
+                out.append("- **%s** \u2014 %s%s \u2014 %s req/mo \u2014 "
+                           "index %s \u2014 #%s"
+                           % (tier, name, (" %s" % effort) if effort else "",
+                              go_cap_txt(cap_by_id.get(mid)),
+                              ("%.1f" % info["rating"])
+                              if info.get("rating") is not None else EM_DASH,
+                              str(info["rank"])
+                              if info.get("rank") is not None else EM_DASH))
+                for alt in info.get("alts", []):
+                    alt_effort = (" %s" % alt["effort"]) if alt.get("effort") else ""
+                    out.append("  - %s%s \u2014 %s req/mo \u2014 index %.1f "
+                               "\u2014 #%d"
+                               % (short_name(alt["name"]), alt_effort,
+                                  go_cap_txt(alt["sum"]), alt["rating"],
+                                  alt["rank"]))
+            else:
+                out.append("- **%s** \u2014 Empty \u2014 no eligible ranked "
+                           "model of this class for this vendor." % tier)
+            for free in free_by_key.get(key, []):
+                out.append("  - \u221e %s%s \u2014 %s \u2014 index %.1f "
+                           "\u2014 #%d"
+                           % (free["model"],
+                              (" %s" % free["effort"]) if free.get("effort") else "",
+                              free["flags"], free["rating"], free["rank"]))
+            out.append("")
+        out.append("")
+
+    # Unranked: chat/decision models with no Agent Arena contender row.
+    out.append("## Unranked")
+    out.append("")
+    unranked = matrix["unranked"]
+    if unranked:
+        out.append("Chat and decision models with no Agent Arena contender "
+                   "row \u2014 never eligible for a cell (embeddings are "
+                   "not ranked against the board):")
+        out.append("")
+        for entry in unranked:
+            out.append("- %s \u2014 %s \u2014 tier %s"
+                       % (entry["id"], entry["vendor"], entry["tier"]))
+    else:
+        out.append("None \u2014 every chat/decision model has an Agent "
+                   "Arena row.")
+    out.append("")
+    if matrix["rank_only"]:
+        out.append("### Rank-only contenders")
+        out.append("")
+        out.append("Ranked by arena.ai but absent from the opencode-go "
+                   "catalogue, so they have no capacity and can never fill "
+                   "a cell:")
+        out.append("")
+        for contender in sorted(matrix["rank_only"], key=lambda c: c["rank"]):
+            out.append("- %s \u2014 #%d \u2014 index %.1f" % (
+                contender["arena_name"], contender["rank"],
+                contender["index"]))
+        out.append("")
+
+    # Notes: estimates, peaks, no-ceiling rationale, shared-rule divergence.
+    out.append("## Notes")
+    out.append("")
+    out.append("- 5-hour rate caps are published estimates (HTML-only) \u2014 "
+               "not scraped, not charted; capacity is allowance-limited, "
+               "not throughput.")
+    if peak_ids:
+        peak_verb = ("doubles its" if len(peak_ids) == 1
+                     else "double their")
+        out.append("- Peak multipliers: %s %s catalogue price in "
+                   "weekday UTC windows \u2014 in those windows the "
+                   "affected capacity halves; headline numbers stay "
+                   "base-price." % (", ".join(peak_ids), peak_verb))
+    out.append("- No ceilings for go: a ceiling protects a wallet, and a "
+               "subscription has none \u2014 matrix cells admit the best "
+               "Agent Arena Index unconditionally, and no `tiers.yml` "
+               "exists for this pack.")
+    out.append("- Shared-rule divergence (known, disclosed): the shared "
+               "`data/model_tiers.json` is routerai-shaped \u2014 "
+               "vendor-keyed with an empty-`contains` catch-all under "
+               "`z-ai` \u2014 so applied verbatim to go ids it classifies "
+               "`glm-5.3` as heavy (the `z-ai` catch-all) and `minimax-m4` "
+               "as medium (`contains: m4`), while the shipped preset "
+               "assigns them medium/heavy. The matrix is a landscape; "
+               "pools/presets are commitments \u2014 a model may sit "
+               "matrix-heavy yet preset-medium. Tuning the shared rules is "
+               "a checkpoint decision, not a build step.")
+    out.append("")
+
+    # Charts pointer
+    out.append("## Charts")
+    out.append("")
+    out.append("- `charts.html` \u2014 the only chart artifact, "
+               "self-contained (data inlined, no CDN):")
+    out.append("  - *Index vs capacity \u2014 matrix picks*: x = standard "
+               "requests per month (plan %s), log scale, REVERSED \u2014 "
+               "right = heavier burn per request; y = Agent Arena Index; "
+               "one point per filled cell, vendor-coloured, labelled "
+               "`model #rank \u00b7 tier`; dashed Pareto frontier over "
+               "picks only." % plan)
+    out.append("  - *Index vs capacity \u2014 matrix picks + alternatives*: "
+               "same axes; eligible alternatives as smaller solid dots; "
+               "free/region models as hatched \u221e markers at the left "
+               "edge, never points.")
+    out.append("  - one trend panel per preset: y = standard requests per "
+               "month (log), one polyline per tier model with the manifest "
+               "`vendor_styles`; a manifest plan/profile change between "
+               "days breaks the series (gap + note), never splices it.")
+    out.append("- A shared fast/medium/heavy filter grays out non-selected "
+               "tiers on both scatter panels without removing any dot; "
+               "unchecked-all shows everything.")
+    out.append("")
+
+    # Changes
+    out.append("## Changes since previous snapshot")
+    out.append("")
+    if not prev_by_id:
+        out.append("No previous snapshot day yet.")
+        out.append("")
+    else:
+        out.append("Comparing **%s** \u2192 **%s**. Only pooled models are "
+                   "compared; the rest of the catalogue is churn, not a "
+                   "signal." % (days[-2], day))
+        out.append("")
+        out.extend(change_lines if change_lines else ["- none"])
+        out.append("")
+
+    # Selection audit
+    out.append("## Selection audit")
+    out.append("")
+    out.append("Every matrix cell with its source: `heuristic` (best Agent "
+               "Arena Index of the class) or `empty` \u2014 go carries no "
+               "tiers.yml overrides. `Preset tier` names the tier the "
+               "active preset ships a pick in; `Capacity (%s)` is standard "
+               "requests per month on the configured plan." % plan)
+    out.append("")
+    preset_tier_by_bare = {}
+    for _name, pool in complete:
+        for tier in tier_order:
+            entry = pool.get(tier) or {}
+            if entry.get("model"):
+                preset_tier_by_bare[entry["model"]] = tier
+    audit_rows = []
+    for tier in tier_order:
+        for vendor in vendors:
+            mid = cell.get((tier, vendor))
+            src = source.get((tier, vendor), "empty")
+            info = cellinfo.get((tier, vendor)) or {}
+            if mid:
+                bare = mid.split("/", 1)[1]
+                audit_rows.append([
+                    tier, vendor, src, mid,
+                    display_name(cfg, mid,
+                                 short_name(matrix["meta"].get(mid, {})
+                                            .get("name", mid))),
+                    preset_tier_by_bare.get(bare, EM_DASH),
+                    go_cap_txt(cap_by_id.get(mid)),
+                    info.get("board", EM_DASH),
+                    str(info["rank"]) if info.get("rank") is not None else EM_DASH,
+                    ("%.1f" % info["rating"])
+                    if info.get("rating") is not None else EM_DASH])
+            else:
+                audit_rows.append([tier, vendor, src] + [EM_DASH] * 7)
+    out.append(md_table(["Tier", "Vendor", "Source", "Resolved id", "Model",
+                         "Preset tier", "Capacity (%s)" % plan,
+                         "Arena board", "Rank", "Arena index"], audit_rows))
+    out.append("")
+
+    # Overrides file
     out.append("## Overrides file")
     out.append("")
     overrides_name = manifest.get("overrides_filename", GO_OVERRIDES_FILENAME)
@@ -3425,48 +4153,64 @@ def cmd_report_go(args):
                    % ", ".join(name for name, _pool in partial))
         out.append("")
 
-    out.append("## Charts")
+    # Data quality
+    out.append("## Data quality")
     out.append("")
-    out.append("- `charts.html` \u2014 the only chart artifact, self-contained "
-               "(data inlined, no CDN):")
-    out.append("  - monthly allowance by model \u00d7 plan \u2014 grouped bars, "
-               "linear USD axis; free models as hatched \u221e markers")
-    if fast is not None:
-        out.append("  - standard-request capacity \u2014 log-scale dot plot; "
-                   "solid dot = %s, hollow = %s; rows labelled \u00d7N vs %s"
-                   % (plan, " / ".join(p for p in manifest["plans"]
-                                       if p != plan), fast["id"]))
-        callout = go_price_inversion_callout(
-            complete[0][1] if complete else {}, models_by_id, plan)
-        if callout:
-            out.append("  - price vs ration \u2014 log-log bubbles (area "
-                       "\u221d %s allowance) with the inversion callout: %s"
-                       % (plan, callout["text"]))
-        else:
-            out.append("  - price vs ration \u2014 log-log bubbles "
-                       "(area \u221d %s allowance)" % plan)
-    out.append("- Rate-cap caveat (inside the HTML too): capacity is "
-               "allowance-limited, not throughput; the 5-hour caps are "
-               "published estimates and are not charted.")
+    n_chat = sum(1 for m in models if m["type"] == "chat")
+    n_decision = sum(1 for m in models if m["type"] == "decision")
+    n_embedding = sum(1 for m in models if m["type"] == "embedding")
+    out.append("- Chat/decision models stored: %d (%d chat, %d decision); "
+               "embeddings: %d (excluded from the matrix and charts)"
+               % (n_chat + n_decision, n_chat, n_decision, n_embedding))
+    stale_txt = "no snapshot date"
+    if stale_days is None and matrix["arena_snapshot"]:
+        stale_txt = "age not computable"
+    elif stale_days is not None:
+        stale_txt = ("%d days old \u2014 fresh" % stale_days
+                     if stale_days <= stale_after
+                     else "%d days old \u2014 STALE" % stale_days)
+    out.append("- Arena staleness: snapshot %s is %s (threshold %d days)"
+               % (matrix["arena_snapshot"] or "UNDATED", stale_txt,
+                  stale_after))
+    out.append("- Arena aliases: %d rows \u2192 %d resolved ids / %d "
+               "unranked; zero foreign ids (the row-catalogue_id fallback is "
+               "routerai-only: `owns_arena_catalogue_ids: false`)"
+               % (matrix["alias_rows"], matrix["resolved_ids"],
+                  len(matrix["unranked"])))
+    out.append("- Unranked ids: %s"
+               % (", ".join(e["id"] for e in unranked) or "none"))
+    out.append("- Free models (go.monthly_usage null): %d \u2014 %s "
+               "(\u221e, never points)"
+               % (len(free_ids), ", ".join(free_ids) or "none"))
+    region_ids = sorted(m["id"] for m in models if m.get("limited_regions"))
+    out.append("- limited_regions models: %s" % (", ".join(region_ids) or "none"))
+    out.append("- Models without a resolvable vendor: %d \u2014 %s (no "
+               "canonical_id \u2192 vendor unknown, never a cell pick)"
+               % (len(matrix["unknown_vendor"]),
+                  ", ".join(matrix["unknown_vendor"]) or "none"))
+    out.append("- Vendor map (canonical_id prefix \u2192 vendor slug): %s"
+               % ", ".join("%s\u2192%s" % (k, vendor_map[k])
+                           for k in sorted(vendor_map)))
+    out.append("- Cells filled: %d / %d" % (n_cells_filled, n_cells_total))
+    gaps = {}
+    for tier in tier_order:
+        for vendor in vendors:
+            if (tier, vendor) not in cell:
+                gaps.setdefault(vendor, []).append(tier)
+    if gaps:
+        out.append("- Gaps \u2014 no eligible ranked model of that class for "
+                   "that vendor: %s"
+                   % "; ".join("%s: no %s" % (v, ", ".join(gaps[v]))
+                               for v in vendors if v in gaps))
+    out.append("- Intraday reprices: not applicable \u2014 no same-day "
+               "re-snapshots yet.")
     out.append("")
-
-    out.append("## Changes since previous snapshot")
-    out.append("")
-    if not prev_by_id:
-        out.append("No previous snapshot day yet.")
-        out.append("")
-    else:
-        out.append("Comparing **%s** \u2192 **%s**. Only pooled models are "
-                   "compared; the rest of the catalogue is churn, not a "
-                   "signal." % (days[-2], day))
-        out.append("")
-        out.extend(change_lines if change_lines else ["- none"])
-        out.append("")
     text = "\n".join(out) + "\n"
 
     # --- charts -------------------------------------------------------------
     chart_data = go_chart_payload(manifest, day, models, complete,
-                                  models_by_id, provenance)
+                                 models_by_id, provenance, cfg=cfg,
+                                 matrix=matrix, canonical=canonical)
     html = go_charts_html(chart_data)
 
     outdir = pack.reports / day
