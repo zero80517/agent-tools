@@ -70,6 +70,10 @@ _Avoid_: Price ratio, burn rate
 The amount of usage a subscription includes before extra charges or slower service apply.
 _Avoid_: Quota, budget
 
+**Burn**:
+The allowance one standard request to a model consumes, as a ratio of its preset's fast tier (fast = 1; the go preset burns 1 : 4.38 : 35.24). Reported in tables and preset headers — never a chart axis.
+_Avoid_: Burn rate, spend
+
 **Plan**:
 A subscription level (go / go-plus / go-teams) that sets the allowance and the packs included.
 _Avoid_: Subscription, tier
@@ -79,8 +83,8 @@ A reference request of 10k input and 1k output tokens with no cached tokens, use
 _Avoid_: Default request, sample request
 
 **Capacity**:
-How much of an allowance one standard request to a model consumes.
-_Avoid_: Cost, weight
+How many standard requests a model's monthly allowance serves — allowance ÷ the profile cost of one standard request (e.g. 47,619 requests/month). The go report's `Capacity` column and the charts' x-axis carry this number, log-scaled and reversed so fewer requests sit further right.
+_Avoid_: Cost, weight, burn
 
 **Peak multiplier**:
 A factor that makes one request consume several allowance units during the provider's busiest hours.
@@ -101,15 +105,29 @@ board ranks efforts separately while RouterAI sells one model at one price, so
 contenders, not models, compete for a cell.
 _Avoid_: model, candidate, variant
 
+**Arena aliases**:
+A pack-local mapping file (`arena_name → catalogue id`) that joins the shared leaderboard table to one provider's catalogue. The shared table's own id column belongs to RouterAI, so a pack without an alias gets Unranked — never a foreign id.
+_Avoid_: mapping, lookup
+
 **Model**:
 A RouterAI catalogue entry, identified by its id (`z-ai/glm-5.4`). One model is
 priced once and may back several contenders.
 _Avoid_: contender, family
 
+**Vendor slug**:
+The canonical vendor key the shared tier rules are keyed by, resolved from a model's `canonical_id` prefix through the pack's `vendor_map` — never from id substrings. A model with no `canonical_id` resolves to vendor `unknown` and is never a pick.
+_Avoid_: vendor id, prefix map
+
+**Matrix cell**:
+One `(tier, vendor)` slot of the pick table. A vendor with no eligible ranked model of that tier's class leaves the cell empty — an honest empty, not a gap.
+_Avoid_: column, category
+
 **Matrix pick**:
-The model that fills a matrix cell: the **best Agent Arena Index rank** among the
-contenders of the right class at or below that tier's cap for one vendor. One per
-filled `(tier, vendor)` cell, carrying its effort and rank.
+The model that fills a matrix cell: the **best Agent Arena Index** among the
+contenders of the right class for one vendor — at or below that tier's cap for
+a per-token provider; uncapped for a subscription provider, where eligibility
+is the preset-candidacy predicate (paid allowance, not region-blocked, not
+training). One per filled `(tier, vendor)` cell, carrying its effort and rank.
 _Avoid_: winner, selection, newest model
 
 **Candidate**:
@@ -119,9 +137,11 @@ ranked, so it may never fill a cell.
 _Avoid_: pick, alternative
 
 **Alternative**:
-A same-tier, under-cap contender that lost a cell to a better-ranked pick and is
-listed under the report's `## Alternatives` section. Alternatives are ranked and
-priced, but they are not the pick.
+A same-vendor, same-tier ranked contender that lost a cell to a better-ranked
+pick and is listed under the report's `## Alternatives` section. On a
+subscription provider a free or region-blocked model may be listed there with a
+hatched `∞` marker — it never won a cell. Alternatives are ranked and priced,
+but they are not the pick.
 _Avoid_: runner-up, fallback, backup
 
 **Unranked**:
