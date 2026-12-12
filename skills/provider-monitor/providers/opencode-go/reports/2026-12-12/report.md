@@ -344,7 +344,7 @@ Ranked by arena.ai but absent from the opencode-go catalogue, so they have no ca
 - `charts.html` — the only chart artifact, self-contained (data inlined, no CDN):
   - *Index vs capacity — matrix picks*: x = standard requests per month (plan go), log scale, REVERSED — right = heavier burn per request; y = Agent Arena Index; one point per filled cell, vendor-coloured, labelled `model #rank · tier`; dashed Pareto frontier over picks only.
   - *Index vs capacity — matrix picks + alternatives*: same axes; eligible alternatives as smaller solid dots; free/region models as hatched ∞ markers at the left edge, never points.
-  - one trend panel per preset: y = standard requests per month (log), one polyline per tier model with the manifest `vendor_styles`; a manifest plan/profile change between days breaks the series (gap + note), never splices it.
+  - one trend panel per preset: y = standard requests per month (log, reversed — more requests sit lower, up = heavier burn), one polyline per tier model with the manifest `vendor_styles`; a manifest plan/profile change between days breaks the series (gap + note), never splices it.
 - A shared fast/medium/heavy filter grays out non-selected tiers on both scatter panels without removing any dot; unchecked-all shows everything.
 
 ## Changes since previous snapshot

@@ -3106,11 +3106,12 @@ __SECTIONS__
   }
   function dashArray(d){ return d && d !== 'none' ? d : '0'; }
 
-  // Preset trend panel: x = Date, y = standard requests per month (LOG —
-  // 47,619 -> 1,351 spans two orders; a linear axis would flatten the heavy
-  // tier into the baseline). One polyline per tier model with the manifest
-  // vendor_styles; a manifest plan/profile change between days BREAKS the
-  // line (visible gap + note under the panel), never splices it.
+  // Preset trend panel: x = Date, y = standard requests per month (LOG and
+  // REVERSED — more requests sit LOWER, up = heavier burn; 47,619 -> 1,351
+  // spans two orders, a linear axis would flatten the heavy tier into the
+  // baseline). One polyline per tier model with the manifest vendor_styles;
+  // a manifest plan/profile change between days BREAKS the line (visible gap
+  // + note under the panel), never splices it.
   function draw(idx){
     var spec = DATA.presets[idx];
     var st = state[spec.name] || (state[spec.name] = {hidden: {}});
@@ -3136,7 +3137,9 @@ __SECTIONS__
     visible.forEach(function(s){ s.points.forEach(function(p){ vals.push(p[1]); }); });
     var lr = logRange(vals.length ? vals : [1]);
     var yl0 = lr[0], yl1 = lr[1];
-    function Y(v){ return T + ph * (1 - ((Math.log(v) / Math.LN10) - yl0) / (yl1 - yl0)); }
+    // REVERSED y: more requests per month sit LOWER on the panel (up = heavier
+    // burn), matching the scatter panels' value direction.
+    function Y(v){ return T + ph * (((Math.log(v) / Math.LN10) - yl0) / (yl1 - yl0)); }
     var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': spec.name});
     svg.appendChild(svgEl('rect', {x: 0, y: 0, width: W, height: H, fill: '#ffffff'}));
     svg.appendChild(svgEl('text', {x: L, y: 30, 'font-size': 18, 'font-weight': 'bold', fill: '#222'})).textContent = spec.title;
@@ -3524,11 +3527,13 @@ def go_chart_sections(data):
                         % (idx, idx))
         sections.append('<div class="breaks" id="breaks-%d"></div>' % idx)
         sections.append('<p class="sub">y: standard requests per month &mdash; '
-                        'plan %s, log scale; one polyline per tier model with '
-                        'the manifest vendor_styles. A manifest plan/profile '
-                        'change between days breaks a series (visible gap + '
-                        'note) &mdash; capacity is never spliced across a '
-                        'config change.</p>' % saxutils.escape(plan))
+                        'plan %s, log scale, <strong>reversed</strong>: more '
+                        'requests sit lower, so up = heavier burn per request. '
+                        'One polyline per tier model with the manifest '
+                        'vendor_styles. A manifest plan/profile change between '
+                        'days breaks a series (visible gap + note) &mdash; '
+                        'capacity is never spliced across a config change.</p>'
+                        % saxutils.escape(plan))
         sections.append('</section>')
     sections.append('<section id="caveat">')
     sections.append('<h2>Rate-cap caveat &amp; exclusions</h2>')
@@ -4067,7 +4072,7 @@ def cmd_report_go(args):
                "free/region models as hatched \u221e markers at the left "
                "edge, never points.")
     out.append("  - one trend panel per preset: y = standard requests per "
-               "month (log), one polyline per tier model with the manifest "
+               "month (log, reversed \u2014 more requests sit lower, up = heavier burn), one polyline per tier model with the manifest "
                "`vendor_styles`; a manifest plan/profile change between "
                "days breaks the series (gap + note), never splices it.")
     out.append("- A shared fast/medium/heavy filter grays out non-selected "

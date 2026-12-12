@@ -27,10 +27,12 @@ references, byte-deterministic regeneration.
    left edge, never as points.
 3. **One trend panel per preset** (alphabetical) — x `Date`; y the pack's price
    unit: routerai `RUB per 1M tokens (prompt + completion)`; go `Standard
-   requests per month — plan <plan>` on a log axis (47,619 → 1,351 spans two
-   orders; linear would flatten the heavy tier into the axis). One polyline
-   per tier model with the manifest `vendor_styles`. A single snapshot day
-   draws the banner `Only 1 snapshot day - not a trend.`. A manifest
+   requests per month — plan <plan>` on a **log axis, reversed** — more
+   requests sit lower, so up = heavier burn per request, matching the scatter
+   panels' value direction (47,619 → 1,351 spans two orders; linear would
+   flatten the heavy tier into the axis). One polyline per tier model with
+   the manifest `vendor_styles`. A single snapshot day draws the banner
+   `Only 1 snapshot day - not a trend.`. A manifest
    `plan`/`profile` change between days **breaks the series** (visible gap +
    note) — capacity moves with allowances and prices (market moves) and with
    config edits (not market moves); it is never spliced.
