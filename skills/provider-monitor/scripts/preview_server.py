@@ -30,7 +30,7 @@ from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import routerai_monitor as mon  # noqa: E402
+import provider_monitor as mon  # noqa: E402
 
 STORE_KEY = "routerai-monitor-ui-v1"
 
@@ -245,7 +245,7 @@ def _run_report():
         cfg = CONFIG
         today = datetime.datetime.now(tz=mon.UTC).date().isoformat()
         reports_dir = mon.REPORTS_DIR / today
-        overrides_path = mon.ROOT / cfg["overrides_filename"]
+        overrides_path = mon.OVERRIDES_DIR / cfg["overrides_filename"]
         # Snapshot writes today's day; back up its artefacts before they change.
         _backup(reports_dir / "report.md")
         _backup(reports_dir / "charts.html")

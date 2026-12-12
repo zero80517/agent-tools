@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Ingest a saved arena.ai Agent Arena leaderboard page into data/arena_agentic.csv.
+"""Ingest a saved arena.ai Agent Arena leaderboard page into
+providers/routerai/data/arena_agentic.csv.
 
 The Agent Arena Index is the SOLE ranking source for this skill. arena.ai serves
 the board behind bot protection: plain HTTP is refused (403) for every
@@ -27,8 +28,8 @@ verified against every rendered row of the 2026-12-04 board (avgScore 0.3341 ->
 1434.1 rendered as 1,435; avgScore -0.2784 -> 821.6 rendered as 821).
 
 Usage:
-    python scripts/arena_import.py page.html [--out data/arena_agentic.csv]
-    python scripts/arena_import.py payload.json --json
+    python providers/routerai/scripts/arena_import.py page.html [--out providers/routerai/data/arena_agentic.csv]
+    python providers/routerai/scripts/arena_import.py payload.json --json
 
 Determinism: the same artifact always yields a byte-identical CSV.
 """
@@ -42,8 +43,8 @@ import re
 import sys
 from pathlib import Path
 
-SKILL_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_OUT = SKILL_ROOT / "data" / "arena_agentic.csv"
+PROVIDER_DIR = Path(__file__).resolve().parent.parent  # .../providers/routerai
+DEFAULT_OUT = PROVIDER_DIR / "data" / "arena_agentic.csv"
 
 COLUMNS = [
     "catalogue_id",

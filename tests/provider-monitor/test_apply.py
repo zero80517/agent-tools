@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """Tests for the `apply` subcommand and its format-preserving JSONC editor.
 
-Stdlib unittest only (no pytest). Run from the skill root:
+Stdlib unittest only (no pytest). Run from the repo root:
 
-    python -m unittest discover -s scripts -p "test_apply.py" -v
+    python -m unittest discover -s tests/provider-monitor -v
 """
 
 import contextlib
@@ -15,9 +15,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]
+                       / "skills" / "provider-monitor" / "scripts"))
 
-import routerai_monitor as rm  # noqa: E402
+import provider_monitor as rm  # noqa: E402
 
 
 def make_cfg():
@@ -428,12 +429,12 @@ class ApplyPresetFilesTests(unittest.TestCase):
         # every LF is part of a CRLF (no bare LF introduced)
         self.assertEqual(raw.count(b"\n"), raw.count(b"\r\n"))
 
-    def test_skill_root_overrides_untouched(self):
+    def test_skill_overrides_untouched(self):
         # apply must only touch files under the passed opencode_dir.
-        skill_root_file = rm.ROOT / "opencode-model-router.overrides.jsonc"
-        before = skill_root_file.read_bytes() if skill_root_file.exists() else None
+        skill_file = rm.OVERRIDES_DIR / self.cfg["overrides_filename"]
+        before = skill_file.read_bytes() if skill_file.exists() else None
         rm.apply_preset_files(self.cfg, self.preset, self.overrides_text, self.dir)
-        after = skill_root_file.read_bytes() if skill_root_file.exists() else None
+        after = skill_file.read_bytes() if skill_file.exists() else None
         self.assertEqual(before, after)
 
     def test_verification_restores_original_on_failure(self):

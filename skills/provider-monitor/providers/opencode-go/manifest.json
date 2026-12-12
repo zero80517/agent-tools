@@ -1,0 +1,25 @@
+{
+  "id": "opencode-go",
+  "name": "OpenCode Go",
+  "pricing_model": "subscription",
+  "currency": "USD",
+  "plan": "go",
+  "plans": ["go", "go-plus", "go-teams"],
+  "source_url": "https://opencode.ai/inference/go/v1/models",
+  "user_agent": "provider-monitor/1.0 (+local skill)",
+  "headers": {
+    "Accept": "application/json"
+  },
+  "profile": {
+    "input_tokens": 10000,
+    "output_tokens": 1000,
+    "cache": false
+  },
+  "effort": {
+    "emitted": "max",
+    "policy": "emit the spike-verified representable value; never clamp silently",
+    "verified_against": "opencode-model-router 2.13.2 — reasoning.effort forwarded verbatim for non-Claude models (agent-options.ts:142-145); load-time validation covers only the top-level effort field (config.ts:886-896)",
+    "verified_on": "2026-12-12"
+  },
+  "notes": "Prices are USD per 1M tokens, stored as fetched. Free models (go.monthly_usage null) are never tier candidates. 5h rate caps are published estimates (HTML-only) — not scraped, not charted. Every emitted number names its plan."
+}

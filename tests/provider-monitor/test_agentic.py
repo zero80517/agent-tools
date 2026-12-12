@@ -2,18 +2,19 @@
 # -*- coding: utf-8 -*-
 """Tests for the Agent Arena Index ranking path.
 
-Stdlib unittest only (no pytest). Run from the skill root:
+Stdlib unittest only (no pytest). Run from the repo root:
 
-    python -m unittest discover -s scripts -p "test_agentic.py" -v
+    python -m unittest discover -s tests/provider-monitor -v
 """
 
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]
+                       / "skills" / "provider-monitor" / "scripts"))
 
-import routerai_monitor as rm  # noqa: E402
+import provider_monitor as rm  # noqa: E402
 
 
 def make_cfg(**overrides):

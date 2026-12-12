@@ -128,19 +128,19 @@ Instead of `orchestrator` and `worker`, the [OpenCode Model Router](https://gith
 
 3. Pick a preset and apply it:
 
-   a. Ask the user which preset to use. List the available presets with `python scripts/routerai_monitor.py pools` from `skills/routerai-monitor/`, and recommend `deepseek-flash-pro` in the question.
+   a. Ask the user which preset to use. List the available presets with `python scripts/provider_monitor.py pools` from `skills/provider-monitor/`, and recommend `deepseek-flash-pro` in the question.
 
    b. Preview the change, then apply it:
 
       ```bash
-      cd skills/routerai-monitor
-      python scripts/routerai_monitor.py apply <preset> --dry-run
-      python scripts/routerai_monitor.py apply <preset>
+      cd skills/provider-monitor
+      python scripts/provider_monitor.py apply <preset> --dry-run
+      python scripts/provider_monitor.py apply <preset>
       ```
 
       `apply` backs up each file it changes to `.bak`, writes `~/.config/opencode/opencode-model-router.overrides.jsonc`, and patches `opencode.jsonc` in place (the top-level `model`, `agent.explore.model`, `agent.general.model`, and any missing `provider.routerai.models` keys), preserving comments.
 
-      For the flags, exit codes and the by-hand path (including when you use `opencode.json` rather than `opencode.jsonc`), see [Applying a preset](../skills/routerai-monitor/SKILL.md#applying-a-preset).
+      For the flags, exit codes and the by-hand path (including when you use `opencode.json` rather than `opencode.jsonc`), see [Applying a preset](../skills/provider-monitor/SKILL.md#applying-a-preset).
 
 4. Restart OpenCode, then check that the plugin is loaded:
 
