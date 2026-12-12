@@ -2,6 +2,27 @@
 
 This project uses [Semantic Versioning](https://semver.org/). The current version is also in [VERSION](VERSION).
 
+## 1.0.0 - 2026-12-12
+
+### Breaking
+
+- **`routerai-monitor` is now `provider-monitor`**: one engine over any configured provider, with per-provider packs under `providers/<id>/` — a new folder with a `manifest.json` adds provider #3 with zero engine changes. Old skill triggers are stale (re-fetch the skill or update references), and the CLI is now `python skills/provider-monitor/scripts/provider_monitor.py [--provider ID] <command>` (default `routerai`). Both packs produce a self-contained report + charts + presets + overrides, generated on demand, never compared across providers
+- **Preset renames**: routerai presets gain the `routerai-` prefix (e.g. `routerai-deepseek-flash-pro`) and `activePreset` references are updated; a live overrides file carrying old names must be regenerated and re-applied
+- **Docs relocation**: all provider-monitor documentation lives at the repo root — `docs/adr/` (ADR-0003 per-provider packs, ADR-0004 subscription cost semantics), `docs/references/` (tool-contract, tiers, report-format, charts-format, matrix-picks), `docs/ARCHITECTURE.md`, and the root `GLOSSARY.md` (merged and extended: Capacity corrected to requests-per-month, new terms Burn / Arena aliases / Vendor slug / Matrix cell)
+- **`opencode-go` presets carry no `costRatio`** (ADR-0004): the plugin's tier defaults (1/5/20) at the default `costCeiling.multiple` (4) block every climb — heavier tiers are explicit opt-in by mention, and no config is set or suggested anywhere
+
+### Added
+
+- **`opencode-go` provider pack** (subscription, USD allowances): snapshot → `go.db` (a User-Agent is required — plain fetch is 403), a vendor×tier matrix with **no ceilings** (eligibility = preset candidacy: paid allowance, not region-blocked, not training), the `opencode-go-ds-glm-minimax` preset (deepseek-v4.1-flash / glm-5.3 / minimax-m4, effort `max`), and honest capacity/burn reporting on the standard request profile (10k in / 1k out, no cache) — report and charts mirror the routerai grammar with the price axis replaced by **standard requests per month, log, reversed** (right/up = heavier burn)
+- **Shared infrastructure**: `data/model_tiers.json` (the manually-written tier rules, both packs), `data/arena/arena_agentic.csv` (the leaderboard-global Agent Arena Index) joined per pack through `arena_aliases.csv`, and `arena_import.py` at the skill layer; the shared CSV's `catalogue_id` fallback is pack-scoped (routerai only — every other pack gets Unranked, never a foreign id)
+- **`apply` is merge-only**, with `--set-active` and an opencode-go `--migrate-manual` (retires the pre-pack manual block, switches `activePreset`, keeps a `.bak`); `preview_server.py` takes a provider; `reports/index.html` lists the latest pack per provider
+- **Format contracts**: `docs/references/report-format.md`, `charts-format.md` and `matrix-picks.md` pin the report/charts grammar and the matrix pick rule; `docs/TECH-DEBT.md` records the deferred test pins (user ruling: tech debt, not TDD)
+
+### Fixed
+
+- **Effort honesty**: the silent `xhigh|max → high` clamp is gone — the Phase-1 spike proved opencode-model-router 2.13.2 forwards `reasoning.effort` verbatim for non-Claude models, presets emit `max` where the catalogue lists it, and a value outside the plugin's union fails loudly instead of being downgraded
+- The routerai pack regenerates **byte-identically** after the shared extraction (one whitelisted `## Cell format` sentence names `data/model_tiers.json`), re-proven after every engine change
+
 ## 0.4.0 - 2026-12-09
 
 ### Added

@@ -12,7 +12,7 @@
       "https://routerai.ru/llms-full.txt line ~841: \"pricing | Цены в рублях конкретно у этого провайдера\""
     ]
   },
-  "user_agent": "routerai-monitor/2.0 (+local skill)",
+  "user_agent": "provider-monitor/1.0 (+local skill)",
   "matrix_cap_rub": 500,
   "pool_ceiling_rub": 500,
   "tier_ceiling_rub": { "heavy": 1000 },
