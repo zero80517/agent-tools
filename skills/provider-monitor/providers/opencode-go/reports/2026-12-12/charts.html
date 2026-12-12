@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>OpenCode Go charts - 2026-12-12</title>
+<style>
+body{font-family:Segoe UI,Arial,sans-serif;margin:24px;background:#fafafa;color:#222}
+h1{font-size:20px;margin:0 0 4px}
+p.sub{font-size:13px;color:#555;margin:0 0 18px}
+section{background:#fff;border:1px solid #ddd;border-radius:6px;padding:10px 12px 4px;margin-bottom:22px}
+h2{font-size:16px;margin:2px 0 6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.legend button{font:inherit;font-size:11px;cursor:pointer;background:#fff;border:1px solid #ddd;border-radius:4px;padding:2px 6px;display:flex;align-items:center;gap:5px}
+.legend button.off{opacity:.35}
+.legend i{width:18px;height:0;border-top-width:3px;border-top-style:solid;display:inline-block}
+.host{position:relative}
+.tip{position:absolute;pointer-events:none;background:#222;color:#fff;font-size:11px;padding:3px 6px;border-radius:4px;white-space:nowrap;transform:translate(-50%,-130%);display:none;z-index:5}
+.tip.on{display:block}
+.caveat{background:#fff8e1;border:1px solid #b8860b;color:#5a3e00;font-size:12px;padding:6px 10px;border-radius:4px;display:inline-block;margin:0 0 18px}
+svg{max-width:100%;height:auto;display:block}
+</style></head><body>
+<h1>OpenCode Go &mdash; allowance &amp; price charts &mdash; 2026-12-12</h1>
+<p class="sub">Subscription economics for the go plan: monthly allowance per model, standard-request capacity, and price vs ration. Prices are USD per 1M tokens as fetched; hover any bar, dot or bubble for details.</p>
+<p class="sub">Plan: go. Standard request profile: 10k input / 1k output tokens, no cache, equal effort across tiers. Snapshot day: 2026-12-12. Unit: allowance burn per standard request (fast = 1).</p>
+<div class="caveat"><strong>Rate-cap caveat.</strong> Capacity here is allowance-limited, not throughput: it assumes the monthly allowance binds before any rate limit. The published 5-hour caps are estimates (HTML-only), are not scraped, and are not charted.</div>
+<section id="allowance">
+<h2>1 • Monthly allowance by model × plan &mdash; USD, linear axis</h2>
+<div class="legend" id="legend-plans"></div>
+<div class="host" id="host-allowance"><div class="tip" id="tip-allowance"></div></div>
+<p class="sub">Grouped bars: go / go-plus / go-teams allowance, USD per month. Models sorted by go allowance, descending; free models (no allowance metering) are hatched ∞ markers, not bars. Click a legend entry to hide or show one plan.
+</section>
+<section id="capacity">
+<h2>2 • Standard-request capacity &mdash; log scale</h2>
+<div class="host" id="host-capacity"><div class="tip" id="tip-capacity"></div></div>
+<p class="sub">Capacity = allowance ÷ the profile cost of one standard request. Solid dot: go (the configured plan); hollow dots: go-plus / go-teams. Each row is labelled ×N vs deepseek-v4.1-flash. Free models are excluded (∞ capacity): beam-contributor, iceman-contributor-free, muse-ember-1.1-free, subq-savant-1.4-free.
+</section>
+<section id="price">
+<h2>3 • Price vs ration &mdash; log-log bubbles</h2>
+<div class="host" id="host-price"><div class="tip" id="tip-price"></div></div>
+<p class="sub">x: input USD per 1M tokens; y: output USD per 1M tokens; bubble area ∝ go monthly allowance. Decision and embedding models (output price $0) and free models sit off the log axes.
+<p class="sub">Callout: minimax-m4 is cheaper per token on both axes, yet its monthly allowance is 13.3× smaller ($15 vs $200)
+</section>
+<script type="application/json" id="chart-data">{"allowance":[{"free":false,"id":"glm-5.3","values":[200,400,205]},{"free":false,"id":"deepseek-v4.1-flash","values":[100,200,105]},{"free":false,"id":"hy4-flash","values":[100,200,105]},{"free":false,"id":"glm-5.3-flash","values":[60,180,65]},{"free":false,"id":"hy4","values":[60,240,65]},{"free":false,"id":"kimi-k3.1-pro","values":[60,120,65]},{"free":false,"id":"longcat-2.5","values":[60,240,65]},{"free":false,"id":"mimo-v2.6-flash","values":[60,120,65]},{"free":false,"id":"minimax-m3","values":[60,180,65]},{"free":false,"id":"muse-spark-1.2-contributor","values":[60,120,65]},{"free":false,"id":"muse-spark-1.3-contributor","values":[60,120,65]},{"free":false,"id":"qwen3.7-plus","values":[60,180,65]},{"free":false,"id":"step-5","values":[60,180,65]},{"free":false,"id":"qwen3.8-flash","values":[30,90,35]},{"free":false,"id":"deepseek-v4.1-flash-fast","values":[20,80,25]},{"free":false,"id":"minimax-m3.1-flash","values":[20,80,25]},{"free":false,"id":"claude-haiku-5-5","values":[15,60,20]},{"free":false,"id":"deepseek-v4-pro","values":[15,60,20]},{"free":false,"id":"gemini-4-argon","values":[15,60,20]},{"free":false,"id":"glm-5.4","values":[15,60,20]},{"free":false,"id":"gpt-5.6-luna","values":[15,60,20]},{"free":false,"id":"gpt-6-luna","values":[15,60,20]},{"free":false,"id":"grok-4.7","values":[15,60,20]},{"free":false,"id":"kimi-k3","values":[15,60,20]},{"free":false,"id":"mimo-v2.6-pro","values":[15,60,20]},{"free":false,"id":"minimax-m4","values":[15,60,20]},{"free":false,"id":"qwen3.8-max","values":[15,60,20]},{"free":false,"id":"qwen4-max","values":[15,60,20]},{"free":false,"id":"gemini-decision-1","values":[10,40,15]},{"free":false,"id":"gemini-embedding-2","values":[10,40,15]},{"free":false,"id":"gpt-6-luna-decision","values":[10,40,15]},{"free":false,"id":"jev-1.14","values":[10,40,15]},{"free":false,"id":"qwen3-embedding-8b","values":[10,40,15]},{"free":false,"id":"text-embedding-3-small","values":[10,40,15]},{"free":true,"id":"beam-contributor","values":[null,null,null]},{"free":true,"id":"iceman-contributor-free","values":[null,null,null]},{"free":true,"id":"muse-ember-1.1-free","values":[null,null,null]},{"free":true,"id":"subq-savant-1.4-free","values":[null,null,null]}],"allowance_axis_max":400,"bubble_legend":[{"allowance":15,"r":4.93},{"allowance":60,"r":9.86},{"allowance":200,"r":18.0}],"callout":{"cheaper":"minimax-m4","lines":["minimax-m4 is cheaper per token on both axes,","yet its monthly allowance is 13.3× smaller","($15 vs $200)"],"richer":"glm-5.3","text":"minimax-m4 is cheaper per token on both axes, yet its monthly allowance is 13.3× smaller ($15 vs $200)"},"capacity":[{"caps":[101937,203874,107034],"id":"hy4-flash","ratio":0.47},{"caps":[100000,400000,150000],"id":"qwen3-embedding-8b","ratio":0.48},{"caps":[50000,100000,54167],"id":"muse-spark-1.2-contributor","ratio":0.95},{"caps":[50000,100000,54167],"id":"muse-spark-1.3-contributor","ratio":0.95},{"caps":[50000,200000,75000],"id":"text-embedding-3-small","ratio":0.95},{"caps":[47619,95238,50000],"id":"deepseek-v4.1-flash","ratio":1.0},{"caps":[35714,71429,38690],"id":"mimo-v2.6-flash","ratio":1.33},{"caps":[30000,90000,32500],"id":"glm-5.3-flash","ratio":1.59},{"caps":[23810,95238,35714],"id":"jev-1.14","ratio":2.0},{"caps":[15228,45685,17766],"id":"qwen3.8-flash","ratio":3.13},{"caps":[14286,57143,15476],"id":"longcat-2.5","ratio":3.33},{"caps":[14286,42857,15476],"id":"minimax-m3","ratio":3.33},{"caps":[10870,21739,11141],"id":"glm-5.3","ratio":4.38},{"caps":[10714,32143,11607],"id":"qwen3.7-plus","ratio":4.44},{"caps":[10000,40000,13333],"id":"claude-haiku-5-5","ratio":4.76},{"caps":[10000,40000,15000],"id":"gemini-decision-1","ratio":4.76},{"caps":[10000,40000,13333],"id":"gpt-6-luna","ratio":4.76},{"caps":[10000,40000,15000],"id":"gpt-6-luna-decision","ratio":4.76},{"caps":[9524,38095,11905],"id":"minimax-m3.1-flash","ratio":5.0},{"caps":[5535,22138,5996],"id":"hy4","ratio":8.6},{"caps":[5000,20000,7500],"id":"gemini-embedding-2","ratio":9.52},{"caps":[4762,19048,5952],"id":"deepseek-v4.1-flash-fast","ratio":10.0},{"caps":[4724,14173,5118],"id":"step-5","ratio":10.08},{"caps":[4688,18750,6250],"id":"gpt-5.6-luna","ratio":10.16},{"caps":[2874,11494,3831],"id":"mimo-v2.6-pro","ratio":16.57},{"caps":[2000,4000,2167],"id":"kimi-k3.1-pro","ratio":23.81},{"caps":[1748,6993,2331],"id":"deepseek-v4-pro","ratio":27.24},{"caps":[1351,5405,1802],"id":"minimax-m4","ratio":35.24},{"caps":[815,3261,1087],"id":"glm-5.4","ratio":58.41},{"caps":[769,3077,1026],"id":"qwen4-max","ratio":61.9},{"caps":[577,2308,769],"id":"grok-4.7","ratio":82.54},{"caps":[577,2308,769],"id":"qwen3.8-max","ratio":82.54},{"caps":[333,1333,444],"id":"kimi-k3","ratio":142.86},{"caps":[250,1000,333],"id":"gemini-4-argon","ratio":190.48}],"day":"2026-12-12","fast":"deepseek-v4.1-flash","free_ids":["beam-contributor","iceman-contributor-free","muse-ember-1.1-free","subq-savant-1.4-free"],"plan":"go","plans":["go","go-plus","go-teams"],"price":[{"allowance":200,"id":"glm-5.3","in":1.4,"out":4.4,"r":18.0},{"allowance":100,"id":"deepseek-v4.1-flash","in":0.15,"out":0.6,"r":12.73},{"allowance":100,"id":"hy4-flash","in":0.07,"out":0.281,"r":12.73},{"allowance":60,"id":"glm-5.3-flash","in":0.15,"out":0.5,"r":9.86},{"allowance":60,"id":"hy4","in":0.834,"out":2.501,"r":9.86},{"allowance":60,"id":"kimi-k3.1-pro","in":2.0,"out":10.0,"r":9.86},{"allowance":60,"id":"longcat-2.5","in":0.3,"out":1.2,"r":9.86},{"allowance":60,"id":"mimo-v2.6-flash","in":0.14,"out":0.28,"r":9.86},{"allowance":60,"id":"minimax-m3","in":0.3,"out":1.2,"r":9.86},{"allowance":60,"id":"muse-spark-1.2-contributor","in":0.1,"out":0.2,"r":9.86},{"allowance":60,"id":"muse-spark-1.3-contributor","in":0.1,"out":0.2,"r":9.86},{"allowance":60,"id":"qwen3.7-plus","in":0.4,"out":1.6,"r":9.86},{"allowance":60,"id":"step-5","in":1.0,"out":2.7,"r":9.86},{"allowance":30,"id":"qwen3.8-flash","in":0.15,"out":0.47,"r":6.97},{"allowance":20,"id":"deepseek-v4.1-flash-fast","in":0.3,"out":1.2,"r":5.69},{"allowance":20,"id":"minimax-m3.1-flash","in":0.15,"out":0.6,"r":5.69},{"allowance":15,"id":"claude-haiku-5-5","in":0.1,"out":0.5,"r":4.93},{"allowance":15,"id":"deepseek-v4-pro","in":0.66,"out":1.98,"r":4.93},{"allowance":15,"id":"gemini-4-argon","in":4.0,"out":20.0,"r":4.93},{"allowance":15,"id":"glm-5.4","in":1.4,"out":4.4,"r":4.93},{"allowance":15,"id":"gpt-5.6-luna","in":0.2,"out":1.2,"r":4.93},{"allowance":15,"id":"gpt-6-luna","in":0.1,"out":0.5,"r":4.93},{"allowance":15,"id":"grok-4.7","in":2.0,"out":6.0,"r":4.93},{"allowance":15,"id":"kimi-k3","in":3.0,"out":15.0,"r":4.93},{"allowance":15,"id":"mimo-v2.6-pro","in":0.435,"out":0.87,"r":4.93},{"allowance":15,"id":"minimax-m4","in":0.8,"out":3.1,"r":4.93},{"allowance":15,"id":"qwen3.8-max","in":2.0,"out":6.0,"r":4.93},{"allowance":15,"id":"qwen4-max","in":1.5,"out":4.5,"r":4.93}],"provenance":"Plan: go. Standard request profile: 10k input / 1k output tokens, no cache, equal effort across tiers. Snapshot day: 2026-12-12. Unit: allowance burn per standard request (fast = 1)."}</script>
+<script>
+(function(){
+  var DATA = JSON.parse(document.getElementById('chart-data').textContent);
+  var NS = 'http://www.w3.org/2000/svg';
+  var INF = String.fromCharCode(8734);
+  var TIMES = String.fromCharCode(215);
+  var EMDASH = String.fromCharCode(8212);
+  var PLAN_COLORS = {go: '#4D6BFE', 'go-plus': '#D97757', 'go-teams': '#F04E23'};
+  var FALLBACK = '#888888';
+  function planColor(p){ return PLAN_COLORS[p] || FALLBACK; }
+  var STORE_KEY = 'opencode-go-monitor-ui-v1';
+  function readUI(){
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) { return {}; }
+      var obj = JSON.parse(raw);
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch (e) { return {}; }
+  }
+  var UI = readUI();
+  function saveUI(){
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(UI)); } catch (e) {}
+  }
+  var planOn = {};
+  function svgEl(n, a){
+    var e = document.createElementNS(NS, n);
+    for (var k in a) { e.setAttribute(k, a[k]); }
+    return e;
+  }
+  function num(v){
+    if (v == null) { return EMDASH; }
+    var r = Math.round(v * 100) / 100;
+    return Math.abs(r - Math.round(r)) < 1e-9 ? String(Math.round(r)) : r.toFixed(2);
+  }
+  function thou(v){ return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function tipShow(tip, host, x, y, W, H, text){
+    tip.textContent = text;
+    var box = host.getBoundingClientRect();
+    tip.style.left = (x / W * box.width) + 'px';
+    tip.style.top = (y / H * box.height) + 'px';
+    tip.className = 'tip on';
+  }
+  function clearHost(hostId, tipId){
+    var host = document.getElementById(hostId);
+    var tip = document.getElementById(tipId);
+    if (!host) { return [null, null]; }
+    var old = host.querySelector('svg');
+    if (old) { host.removeChild(old); }
+    tip.className = 'tip';
+    return [host, tip];
+  }
+
+  // Panel 1: monthly allowance by model x plan, grouped bars on a LINEAR USD
+  // axis. Free models are hatched infinity markers, never bars.
+  function drawAllowance(){
+    var pair = clearHost('host-allowance', 'tip-allowance');
+    var host = pair[0], tip = pair[1];
+    if (!host) { return; }
+    var rows = DATA.allowance || [];
+    var W = 1120, L = 74, R = 24, T = 56, B = 178, H = 560;
+    var pw = W - L - R, ph = H - T - B;
+    var axisMax = DATA.allowance_axis_max > 0 ? DATA.allowance_axis_max : 1;
+    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Monthly allowance by model and plan'});
+    svg.appendChild(svgEl('rect', {x: 0, y: 0, width: W, height: H, fill: '#ffffff'}));
+    var defs = svgEl('defs', {});
+    var pat = svgEl('pattern', {id: 'hatch', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)'});
+    pat.appendChild(svgEl('rect', {width: 5, height: 5, fill: '#f2f2f2'}));
+    pat.appendChild(svgEl('line', {x1: 0, y1: 0, x2: 0, y2: 5, stroke: '#9a9a9a', 'stroke-width': 1.4}));
+    defs.appendChild(pat);
+    svg.appendChild(defs);
+    for (var i = 0; i <= 4; i++) {
+      var vy = axisMax * i / 4;
+      var yy = T + ph * (1 - vy / axisMax);
+      svg.appendChild(svgEl('line', {x1: L, y1: yy, x2: L + pw, y2: yy, stroke: '#e0e0e0', 'stroke-width': 1}));
+      var lab = svgEl('text', {x: L - 8, y: yy + 4, 'font-size': 10, fill: '#555', 'text-anchor': 'end'});
+      lab.textContent = '$' + num(vy);
+      svg.appendChild(lab);
+    }
+    svg.appendChild(svgEl('line', {x1: L, y1: T, x2: L, y2: T + ph, stroke: '#333'}));
+    svg.appendChild(svgEl('line', {x1: L, y1: T + ph, x2: L + pw, y2: T + ph, stroke: '#333'}));
+    var ytitle = svgEl('text', {x: 22, y: T + ph / 2, 'font-size': 12, fill: '#555', transform: 'rotate(-90 22 ' + (T + ph / 2) + ')', 'text-anchor': 'middle'});
+    ytitle.textContent = 'Monthly allowance (USD, linear)';
+    svg.appendChild(ytitle);
+    var n = rows.length;
+    if (!n) { host.appendChild(svg); return; }
+    var gw = pw / n;
+    var nplans = DATA.plans.length;
+    var bw = Math.max(1.5, (gw - 6) / nplans - 1.5);
+    rows.forEach(function(row, i){
+      var cx = L + gw * (i + 0.5);
+      var idl = svgEl('text', {x: cx, y: T + ph + 8, 'font-size': 9, fill: row.free ? '#777' : '#333', 'text-anchor': 'start', transform: 'rotate(-90 ' + cx + ' ' + (T + ph + 8) + ')'});
+      idl.textContent = row.id;
+      svg.appendChild(idl);
+      if (row.free) {
+        var mw = Math.min(gw - 4, 16);
+        svg.appendChild(svgEl('rect', {x: cx - mw / 2, y: T + ph - 13, width: mw, height: 13, fill: 'url(#hatch)', stroke: '#9a9a9a', 'stroke-width': 0.8}));
+        var ft = svgEl('text', {x: cx, y: T + ph - 17, 'font-size': 8.5, fill: '#555', 'text-anchor': 'middle'});
+        ft.textContent = INF + ' free';
+        svg.appendChild(ft);
+        var hitf = svgEl('rect', {x: cx - gw / 2 + 2, y: T + ph - 30, width: gw - 4, height: 44, fill: 'transparent', style: 'cursor:pointer'});
+        hitf.addEventListener('mouseenter', function(){
+          tipShow(tip, host, cx, T + ph - 22, W, H, row.id + ' ' + EMDASH + ' free (no allowance metering)');
+        });
+        hitf.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
+        svg.appendChild(hitf);
+        return;
+      }
+      row.values.forEach(function(v, k){
+        var plan = DATA.plans[k];
+        if (v == null || !planOn[plan]) { return; }
+        var h = ph * (v / axisMax);
+        var x = cx - (nplans * bw + (nplans - 1) * 3) / 2 + k * (bw + 3);
+        svg.appendChild(svgEl('rect', {x: x, y: T + ph - h, width: bw, height: h, fill: planColor(plan)}));
+        var hit = svgEl('rect', {x: x, y: T + ph - h - 4, width: bw, height: h + 4, fill: 'transparent', style: 'cursor:pointer'});
+        hit.addEventListener('mouseenter', function(){
+          tipShow(tip, host, x + bw / 2, T + ph - h, W, H, row.id + ' ' + EMDASH + ' ' + plan + ' allowance $' + num(v) + '/mo');
+        });
+        hit.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
+        svg.appendChild(hit);
+      });
+    });
+    host.appendChild(svg);
+  }
+
+  // Panel 2: standard-request capacity, log-scale dot plot. Solid dot = the
+  // configured plan, hollow dots = the other plans; each row is labelled with
+  // its burn ratio vs the preset's fast tier.
+  function drawCapacity(){
+    var pair = clearHost('host-capacity', 'tip-capacity');
+    var host = pair[0], tip = pair[1];
+    if (!host) { return; }
+    var rows = DATA.capacity || [];
+    if (!rows.length) { return; }
+    var W = 1120, L = 214, R = 196, T = 56, B = 66;
+    var rowH = 24;
+    var ph = Math.max(rows.length * rowH, 120);
+    var H = T + ph + B;
+    var pw = W - L - R;
+    var lo = Infinity, hi = -Infinity;
+    rows.forEach(function(r){
+      r.caps.forEach(function(c){
+        if (c != null && c < lo) { lo = c; }
+        if (c != null && c > hi) { hi = c; }
+      });
+    });
+    lo = lo / 1.6;
+    hi = hi * 1.6;
+    var l0 = Math.log(lo) / Math.LN10, l1 = Math.log(hi) / Math.LN10;
+    function X(v){ return L + pw * ((Math.log(v) / Math.LN10) - l0) / (l1 - l0); }
+    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Standard-request capacity by model and plan'});
+    svg.appendChild(svgEl('rect', {x: 0, y: 0, width: W, height: H, fill: '#ffffff'}));
+    var e, gv;
+    for (e = Math.floor(l0); e <= Math.ceil(l1); e++) {
+      gv = Math.pow(10, e);
+      var gx = X(gv);
+      svg.appendChild(svgEl('line', {x1: gx, y1: T, x2: gx, y2: T + ph, stroke: '#eeeeee'}));
+      var xl = svgEl('text', {x: gx, y: T + ph + 16, 'font-size': 10, fill: '#555', 'text-anchor': 'middle'});
+      xl.textContent = thou(gv);
+      svg.appendChild(xl);
+    }
+    svg.appendChild(svgEl('line', {x1: L, y1: T, x2: L, y2: T + ph, stroke: '#333'}));
+    svg.appendChild(svgEl('line', {x1: L, y1: T + ph, x2: L + pw, y2: T + ph, stroke: '#333'}));
+    var xtitle = svgEl('text', {x: L + pw / 2, y: T + ph + 40, 'font-size': 12, fill: '#555', 'text-anchor': 'middle'});
+    xtitle.textContent = 'Standard requests per month (log scale)';
+    svg.appendChild(xtitle);
+    rows.forEach(function(r, i){
+      var y = T + rowH * (i + 0.5);
+      var isFast = r.id === DATA.fast;
+      var name = svgEl('text', {x: L - 10, y: y + 3.5, 'font-size': 10, fill: isFast ? '#111' : '#333', 'text-anchor': 'end', 'font-weight': isFast ? 'bold' : 'normal'});
+      name.textContent = r.id;
+      svg.appendChild(name);
+      DATA.plans.forEach(function(p, k){
+        var c = r.caps[k];
+        if (c == null) { return; }
+        var x = X(c);
+        var el;
+        if (k === 0) {
+          el = svgEl('circle', {cx: x, cy: y, r: 4.6, fill: planColor(p)});
+        } else {
+          el = svgEl('circle', {cx: x, cy: y, r: 4, fill: '#ffffff', stroke: planColor(p), 'stroke-width': 1.6});
+        }
+        el.addEventListener('mouseenter', function(){
+          tipShow(tip, host, x, y, W, H, r.id + ' ' + EMDASH + ' ' + p + ': ' + thou(c) + ' std requests/mo ' + EMDASH + ' ' + TIMES + num(r.ratio) + ' vs ' + (DATA.fast || '?'));
+        });
+        el.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
+        svg.appendChild(el);
+      });
+      var rl = svgEl('text', {x: L + pw + 12, y: y + 3.5, 'font-size': 9.5, fill: '#444'});
+      rl.textContent = TIMES + num(r.ratio) + ' vs ' + (DATA.fast || '?');
+      svg.appendChild(rl);
+    });
+    host.appendChild(svg);
+  }
+
+  // Panel 3: price vs ration, log-log bubbles. Bubble area is proportional to
+  // the configured plan's monthly allowance; the cheaper-per-token-yet-scarcer
+  // inversion between the preset's medium and heavy tiers is called out.
+  function drawPrice(){
+    var pair = clearHost('host-price', 'tip-price');
+    var host = pair[0], tip = pair[1];
+    if (!host) { return; }
+    var rows = DATA.price || [];
+    if (!rows.length) { return; }
+    var W = 1120, H = 560, L = 86, R = 216, T = 66, B = 66;
+    var pw = W - L - R, ph = H - T - B;
+    var xs = [], ys = [];
+    rows.forEach(function(r){ xs.push(r.in); ys.push(r.out); });
+    var xlo = Math.min.apply(null, xs) / 1.8, xhi = Math.max.apply(null, xs) * 1.8;
+    var ylo = Math.min.apply(null, ys) / 1.8, yhi = Math.max.apply(null, ys) * 1.8;
+    var xl0 = Math.log(xlo) / Math.LN10, xl1 = Math.log(xhi) / Math.LN10;
+    var yl0 = Math.log(ylo) / Math.LN10, yl1 = Math.log(yhi) / Math.LN10;
+    function X(v){ return L + pw * ((Math.log(v) / Math.LN10) - xl0) / (xl1 - xl0); }
+    function Y(v){ return T + ph * (1 - ((Math.log(v) / Math.LN10) - yl0) / (yl1 - yl0)); }
+    var svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, width: '100%', role: 'img', 'aria-label': 'Price vs ration bubbles'});
+    svg.appendChild(svgEl('rect', {x: 0, y: 0, width: W, height: H, fill: '#ffffff'}));
+    var e, gv;
+    for (e = Math.floor(xl0); e <= Math.ceil(xl1); e++) {
+      gv = Math.pow(10, e);
+      var gx = X(gv);
+      svg.appendChild(svgEl('line', {x1: gx, y1: T, x2: gx, y2: T + ph, stroke: '#eeeeee'}));
+      var xlt = svgEl('text', {x: gx, y: T + ph + 16, 'font-size': 10, fill: '#555', 'text-anchor': 'middle'});
+      xlt.textContent = '$' + num(gv);
+      svg.appendChild(xlt);
+    }
+    for (e = Math.floor(yl0); e <= Math.ceil(yl1); e++) {
+      gv = Math.pow(10, e);
+      var gy = Y(gv);
+      svg.appendChild(svgEl('line', {x1: L, y1: gy, x2: L + pw, y2: gy, stroke: '#eeeeee'}));
+      var ylt = svgEl('text', {x: L - 8, y: gy + 4, 'font-size': 10, fill: '#555', 'text-anchor': 'end'});
+      ylt.textContent = '$' + num(gv);
+      svg.appendChild(ylt);
+    }
+    svg.appendChild(svgEl('line', {x1: L, y1: T, x2: L, y2: T + ph, stroke: '#333'}));
+    svg.appendChild(svgEl('line', {x1: L, y1: T + ph, x2: L + pw, y2: T + ph, stroke: '#333'}));
+    var xtitle = svgEl('text', {x: L + pw / 2, y: T + ph + 40, 'font-size': 12, fill: '#555', 'text-anchor': 'middle'});
+    xtitle.textContent = 'Input price (USD per 1M tokens, log)';
+    svg.appendChild(xtitle);
+    var ytitle = svgEl('text', {x: 24, y: T + ph / 2, 'font-size': 12, fill: '#555', transform: 'rotate(-90 24 ' + (T + ph / 2) + ')', 'text-anchor': 'middle'});
+    ytitle.textContent = 'Output price (USD per 1M tokens, log)';
+    svg.appendChild(ytitle);
+    var pos = {};
+    rows.forEach(function(r){
+      var x = X(r.in), y = Y(r.out);
+      pos[r.id] = {x: x, y: y};
+      var b = svgEl('circle', {cx: x, cy: y, r: r.r, fill: planColor(DATA.plan), opacity: 0.72, stroke: '#24409e', 'stroke-width': 1});
+      b.addEventListener('mouseenter', function(){
+        tipShow(tip, host, x, y, W, H, r.id + ' ' + EMDASH + ' in $' + num(r.in) + ' / out $' + num(r.out) + ' per 1M ' + EMDASH + ' ' + DATA.plan + ' allowance $' + thou(r.allowance) + '/mo');
+      });
+      b.addEventListener('mouseleave', function(){ tip.className = 'tip'; });
+      svg.appendChild(b);
+      var lab = svgEl('text', {x: x + r.r + 4, y: y + 3, 'font-size': 9, fill: '#333'});
+      lab.textContent = r.id;
+      svg.appendChild(lab);
+    });
+    if (DATA.callout && pos[DATA.callout.richer] && pos[DATA.callout.cheaper]) {
+      var a = pos[DATA.callout.richer], c = pos[DATA.callout.cheaper];
+      svg.appendChild(svgEl('line', {x1: a.x, y1: a.y, x2: c.x, y2: c.y, stroke: '#b8860b', 'stroke-width': 1.4, 'stroke-dasharray': '5 4'}));
+      var bx = L + 14, by = T + 12;
+      var bw = 322, bh = DATA.callout.lines.length * 15 + 12;
+      svg.appendChild(svgEl('rect', {x: bx, y: by, width: bw, height: bh, rx: 5, fill: '#ffcc00', stroke: '#b8860b', 'stroke-width': 1.2, opacity: 0.96}));
+      DATA.callout.lines.forEach(function(line, k){
+        var lt = svgEl('text', {x: bx + 10, y: by + 21 + k * 15, 'font-size': 11, fill: '#5a3e00'});
+        lt.textContent = line;
+        svg.appendChild(lt);
+      });
+    }
+    var lx = L + pw + 18;
+    var lh = svgEl('text', {x: lx, y: T + 2, 'font-size': 11, 'font-weight': 'bold', fill: '#222'});
+    lh.textContent = DATA.plan + ' allowance';
+    svg.appendChild(lh);
+    (DATA.bubble_legend || []).forEach(function(entry, k){
+      var ly = T + 34 + k * 46;
+      svg.appendChild(svgEl('circle', {cx: lx + entry.r + 2, cy: ly, r: entry.r, fill: planColor(DATA.plan), opacity: 0.72, stroke: '#24409e', 'stroke-width': 1}));
+      var t = svgEl('text', {x: lx + entry.r * 2 + 12, y: ly + 4, 'font-size': 10, fill: '#333'});
+      t.textContent = '$' + thou(entry.allowance) + '/mo';
+      svg.appendChild(t);
+    });
+    host.appendChild(svg);
+  }
+
+  function bindPlanLegend(){
+    var legend = document.getElementById('legend-plans');
+    if (!legend) { return; }
+    legend.innerHTML = '';
+    var saved = (UI.plans && typeof UI.plans === 'object') ? UI.plans : null;
+    DATA.plans.forEach(function(p, idx){
+      planOn[p] = saved ? !!saved[p] : true;
+      var b = document.createElement('button');
+      if (!planOn[p]) { b.className = 'off'; }
+      var sw = document.createElement('i');
+      sw.style.borderTopColor = planColor(p);
+      b.appendChild(sw);
+      b.appendChild(document.createTextNode(p));
+      b.addEventListener('click', function(){
+        planOn[p] = !planOn[p];
+        if (!UI.plans) { UI.plans = {}; }
+        UI.plans[p] = planOn[p];
+        saveUI();
+        refreshPlanLegend();
+        drawAllowance();
+      });
+      legend.appendChild(b);
+    });
+  }
+  function refreshPlanLegend(){
+    var legend = document.getElementById('legend-plans');
+    if (!legend) { return; }
+    var buttons = legend.querySelectorAll('button');
+    DATA.plans.forEach(function(p, idx){
+      if (buttons[idx]) { buttons[idx].className = planOn[p] ? '' : 'off'; }
+    });
+  }
+  bindPlanLegend();
+  drawAllowance();
+  drawCapacity();
+  drawPrice();
+})();
+</script>
+</body></html>

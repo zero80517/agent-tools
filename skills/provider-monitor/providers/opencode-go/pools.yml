@@ -1,0 +1,40 @@
+# OpenCode Model Router presets, curated from the OpenCode Go subscription.
+#
+# A pool is one preset: exactly one model per tier (fast / medium / heavy).
+# `report --provider opencode-go` turns every complete pool into a preset in
+# providers/opencode-go/overrides/opencode-model-router.overrides.jsonc,
+# cheapest honest burn first.
+#
+# reasoning_effort names a value from the model's catalogue effort list; it is
+# emitted verbatim as reasoning.effort (opencode-model-router 2.13.2 forwards
+# it unclamped for non-Claude models, so `max` stays `max`).
+#
+# ── No costRatio (read this before adding one) ──────────────────────────────
+# Subscription presets carry NO costRatio keys (docs/adr/0004). The plugin's
+# conventional tier defaults apply — fast 1 / medium 5 / heavy 20 weighted
+# requests at the default enforcement.escalate.costCeiling.multiple (4) — and
+# that blocks EVERY climb:
+#
+#   fast->medium              6 > 4    NO
+#   medium->heavy            25 > 20   NO
+#   fast->heavy              21 > 4    NO
+#   fast->medium->heavy      26 > 4    NO
+#
+# Heavier tiers are explicit opt-in by mention. The honest burn ratios live in
+# the report and in the generated file's header — never in the preset object.
+#
+# Model refs carry the provider prefix the overrides file needs
+# (`opencode-go/<catalogue id>`); the loader strips it for snapshot lookups.
+version: 1
+pools:
+  opencode-go-ds-glm-minimax:
+    fast:
+      model: opencode-go/deepseek-v4.1-flash
+      reasoning_effort: max
+    medium:
+      model: opencode-go/glm-5.3
+      reasoning_effort: max
+    heavy:
+      model: opencode-go/minimax-m4
+      reasoning_effort: max
+    notes: "Honest burn on plan go: 1 : 4.38 : 35.24 allowance per standard request (deepseek-v4.1-flash / glm-5.3 / minimax-m4). No costRatio is emitted: plugin tier defaults (1/5/20) at the default multiple (4) block every climb, so heavier tiers are explicit opt-in by mention. (2026-12-12)"

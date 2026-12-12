@@ -5,7 +5,9 @@
   "currency": "USD",
   "plan": "go",
   "plans": ["go", "go-plus", "go-teams"],
+  "active_mode": "quality",
   "source_url": "https://opencode.ai/inference/go/v1/models",
+  "overrides_filename": "opencode-model-router.overrides.jsonc",
   "user_agent": "provider-monitor/1.0 (+local skill)",
   "headers": {
     "Accept": "application/json"
