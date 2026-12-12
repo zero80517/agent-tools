@@ -63,8 +63,14 @@
       "fast": { "model": "routerai/z-ai/glm-5.3-flash", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/z-ai/glm-5.3", "reasoning": { "effort": "high" }, "costRatio": 8.71 },
       "heavy": { "model": "routerai/minimax/minimax-m4", "reasoning": { "effort": "high" }, "costRatio": 24.43 }
+    },
+    // manual
+    "opencode-ember-glm-minimax": {
+      "fast": { "model": "opencode-go/muse-ember-1.1-free", "reasoning": { "effort": "max" }, "costRatio": 1 },
+      "medium": { "model": "opencode-go/glm-5.3", "reasoning": { "effort": "max" }, "costRatio": 8.39 },
+      "heavy": { "model": "opencode-go/minimax-m4", "reasoning": { "effort": "max" }, "costRatio": 23.55 }
     }
   },
-  "activePreset": "glm-flash-ds-flash-pro",
+  "activePreset": "opencode-ember-glm-minimax",
   "activeMode": "quality"
 }
