@@ -45,6 +45,7 @@ python skills/provider-monitor/scripts/provider_monitor.py [--provider ID] chart
 python skills/provider-monitor/scripts/provider_monitor.py [--provider ID] tiers
 python skills/provider-monitor/scripts/provider_monitor.py [--provider ID] pools
 python skills/provider-monitor/scripts/provider_monitor.py [--provider ID] endpoints <model_id>
+python skills/provider-monitor/scripts/provider_monitor.py --provider routerai import <file.csv>
 python skills/provider-monitor/scripts/provider_monitor.py --provider <ID> apply [<preset>] [--set-active] [--dry-run] [--opencode-dir DIR]
 python skills/provider-monitor/scripts/provider_monitor.py --provider opencode-go apply --migrate-manual
 python skills/provider-monitor/scripts/arena_import.py <page.html | payload.json --json>

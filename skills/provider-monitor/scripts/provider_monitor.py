@@ -937,16 +937,42 @@ def build_presets(cfg, pools, resolver):
     return out
 
 
+PLUGIN_REASONING_EFFORTS = ("minimal", "low", "medium", "high", "xhigh", "max")
+
+
 def validate_effort(value):
-    """ReasoningConfig.effort is typed low|medium|high in the plugin."""
+    """Spike-verified: opencode-model-router 2.13.2 forwards `reasoning.effort`
+    verbatim for non-Claude models (agent-options.ts:142-145) — nothing is
+    clamped. Empty emits no reasoning field; anything outside the plugin's
+    union fails loudly instead of being silently downgraded."""
     v = (value or "").strip().lower()
-    if v in ("low", "medium", "high"):
-        return v
-    if v in ("xhigh", "max"):
-        return "high"
     if not v:
         return ""
-    return "medium"
+    if v not in PLUGIN_REASONING_EFFORTS:
+        raise ValueError("pools.yml: reasoning_effort %r is not a value the plugin "
+                         "accepts for reasoning.effort (%s) — refusing to clamp it"
+                         % (value, ", ".join(PLUGIN_REASONING_EFFORTS)))
+    return v
+
+
+def _pool_effort_violations(cfg, presets):
+    """Efforts outside the spike-verified plugin union, as validation messages.
+
+    The plan (§6.1) removes the old silent xhigh|max→high clamp: nothing is
+    downgraded, and a value the plugin cannot represent fails loudly through
+    the validation gates before anything is written.
+    """
+    out = []
+    for preset in presets:
+        for tier in cfg["tier_order"]:
+            info = preset.tiers.get(tier) or {}
+            if info.get("status") != "ok":
+                continue
+            try:
+                validate_effort(info.get("effort"))
+            except ValueError as ve:
+                out.append("%s %s: %s" % (preset.name, tier, ve))
+    return out
 
 
 def preset_cost_ratio(preset, tiers):
@@ -4301,6 +4327,7 @@ def cmd_report_routerai(args):
     presets = build_presets(cfg, pools, resolver)
 
     validation = run_validation(active_provider().id, cfg, presets)
+    validation.extend(_pool_effort_violations(cfg, presets))
     if validation:
         _fail_validation(validation, "report")
         con.close()
@@ -6509,6 +6536,7 @@ def cmd_apply_routerai(args):
         return 2
     presets = build_presets(cfg, pools, ctx["resolver"])
     validation = run_validation(active_provider().id, cfg, presets)
+    validation.extend(_pool_effort_violations(cfg, presets))
     if validation:
         _fail_validation(validation, "apply")
         ctx["con"].close()
@@ -6830,9 +6858,15 @@ def cmd_pools(args):
         for tier in cfg["tier_order"]:
             info = preset.tiers[tier]
             if info["status"] == "ok":
+                try:
+                    effort_txt = validate_effort(info["effort"]) or "-"
+                except ValueError as ve:
+                    sys.stderr.write("error: %s\n" % ve)
+                    ctx["con"].close()
+                    return 2
                 print("  %-7s %s (%.2f) effort=%s"
                       % (tier, display_name(cfg, info["resolved_id"]), info["sum"],
-                         validate_effort(info["effort"]) or "-"))
+                         effort_txt))
             else:
                 print("  %-7s %s: %s" % (tier, info["status"], info.get("reason") or info["requested"]))
         for tier, mid, sumv in preset.violations:
@@ -6851,12 +6885,12 @@ def cmd_pools(args):
 def build_parser():
     p = argparse.ArgumentParser(
         prog="provider_monitor.py",
-        description="Snapshot every RouterAI chat model, curate OpenCode Model Router "
-                    "presets and a fast/medium/heavy x vendor price matrix, chart them.",
-        epilog="Matrix cells are chosen by model class (flash/pro/...), capped at the "
-               "configured RUB/1M ceiling. Preset pools come from pools.yml and are hard-"
-               "capped; `report` emits opencode-model-router.overrides.jsonc. "
-               "Prices are RUB per 1M tokens, no FX.",
+        description="Snapshot a provider's catalogue, build its matrix and presets, "
+                    "and write report + charts + overrides for one provider pack.",
+        epilog="Matrix cells are chosen by model class from the shared "
+               "data/model_tiers.json; a pack may cap cells (per-token) or not "
+               "(subscription). Preset pools come from the pack's pools.yml; "
+               "`report` emits the pack's overrides file.",
     )
     p.add_argument("--provider", default=DEFAULT_PROVIDER, metavar="ID",
                    help="provider pack to operate on: providers/<id>/ with a "

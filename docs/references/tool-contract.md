@@ -17,7 +17,7 @@ the network.
 | Command | Purpose | Exit codes |
 | --- | --- | --- |
 | `snapshot` | Store every chat model (one row per day, model, dim); archive the raw payload; compute matrix + presets. | 0 ok; non-zero on fetch/parse failure. |
-| `report` | Write + print `reports/<day>/report.md`; write the overrides file at the skill root. | 0 = no **selected** model's sum changed; 1 = at least one selected model's sum changed (**by design, not an error**); 2 = no snapshots in DB. Over-budget presets are warnings, never a refusal, so there is no 3. |
+| `report` | Write + print `providers/<id>/reports/<day>/report.md` + `charts.html`; write `providers/<id>/overrides/<overrides_filename>`. | 0 = no **selected** model's sum changed; 1 = a selected model's sum changed (**by design, not an error**); 2 = no snapshots **or validation failure** (violations on stderr, nothing written). Over-budget presets warn and exit 0 — there is no 3. |
 | `chart` | Write the single self-contained `charts.html` into `reports/<day>/` (preset charts plus two index-vs-price scatter panels: matrix picks, and matrix picks + the `## Alternatives` contenders); delete legacy per-tier charts and any stale `chart_*.svg` twins in that day. | 0 ok; 2 = no snapshots in DB. |
 | `import <csv>` | Append historical points (`day,model_id,dim,value_rub_per_1m`). | 0 ok; 2 = file missing. |
 | `endpoints <model_id>` | Print per-provider `pricing` / `variable_pricings`. Read-only, no DB write. | 0 ok; 2 = fetch/HTTP error. |
@@ -359,7 +359,7 @@ contender — legitimate output).
 
 ## `pools.yml` presets
 
-- Shape: `pools: { <preset>: { <tier>: { model: <ref>, reasoning_effort: low|medium|high } } }`.
+- Shape: `pools: { <preset>: { <tier>: { model: <ref>, reasoning_effort: minimal|low|medium|high|xhigh|max } } }`.
   One preset = exactly one model per tier.
 - `build_presets()` resolves each tier against the last snapshot. A preset is complete
   (`total` set) only when every tier is `ok`.
@@ -368,8 +368,13 @@ contender — legitimate output).
   violation is **informational** and never blocks writing or applying: `report` still
   writes the overrides file, the preset is still listed in `## Preset pools` as
   `OVER CEILING`, and `apply` warns but proceeds.
-- `validate_effort()` clamps to the plugin's `low|medium|high` typing: `xhigh`/`max`
-  → `high`, empty → no effort, anything else unknown → `medium`.
+- `validate_effort()` no longer clamps: the Phase-1 spike proved opencode-model-router
+  2.13.2 forwards `reasoning.effort` verbatim for non-Claude models (agent-options.ts:142-145;
+  load-time validation covers only the top-level `effort` field, config.ts:886-896). An
+  empty value emits no `reasoning` field; a value outside the plugin's union
+  (`minimal|low|medium|high|xhigh|max`) fails loudly through the validation gates. The
+  opencode-go pack does not call it at all — it emits the pool value verbatim and is
+  gated by R4 (effort ∈ the model's catalogue list).
 
 ## The effort trap (authoritative)
 

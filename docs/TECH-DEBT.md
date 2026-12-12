@@ -31,8 +31,13 @@ checkpoint inspection).
 9. **Preview provider param + `index.html` generation** — smoke-proven in
    Phase 4, not pinned.
 10. **Routerai byte-identity rerun** after the arena/tier extraction — proven
-    once at 4.5(a); deserves a standing test next to the existing
-    `test_determinism.py` assertions.
+    once at 4.5(a) and re-proven in the Phase-6 sweep; deserves a standing test
+    in a new `test_determinism.py` (which does not exist yet — determinism is
+    currently evidenced by the double-regeneration sha256 runs).
+
+File-layout deviation, recorded: the plan's `test_ladder.py` was folded into
+`test_opencode_go.py` (all four ladder climbs pinned there); `test_determinism.py`
+is not created per the checkpoint ruling — the suite is the net.
 
 Pick these up before the next behavior change to the engine, or when CI is
 added (out of scope for 1.0.0).
