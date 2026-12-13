@@ -27,7 +27,8 @@ A cell is filled by the **best Agent Arena Index among that vendor's eligible ra
 
 | Preset | Models (fast → medium → heavy) | Capacity (go) | Burn vs fast (go) | Notes |
 |---|---|---|---|---|
-| opencode-go-ds-glm-minimax | fast: deepseek-v4.1-flash @max → medium: glm-5.3 @max (matrix: heavy) → heavy: minimax-m4 @max (matrix: medium) | 47,619 / 10,870 / 1,351 | 1 : 4.38 : 35.24 | Honest burn on plan go: 1 : 4.38 : 35.24 allowance per standard request (deepseek-v4.1-flash / glm-5.3 / minimax-m4). No costRatio is emitted: plugin tier defaults (1/5/20) at the default multiple (4) block every climb, so heavier tiers are explicit opt-in by mention. (2026-12-12) |
+| opencode-go-ds-glm | fast: deepseek-v4.1-flash @low → medium: deepseek-v4.1-flash @max (matrix: fast) → heavy: glm-5.3 @max | 47,619 / 47,619 / 10,870 | 1 : 1 : 4.38 | Cheaper pool, for when glm-5.3 burns the allowance too fast: honest burn on plan go 1 : 1 : 4.38 allowance per standard request (deepseek-v4.1-flash low / deepseek-v4.1-flash max / glm-5.3 max) — fast and medium share one model so the climb to medium costs no extra allowance per request, and heavy glm-5.3 burns ~8x less than minimax-m4. No costRatio is emitted: plugin tier defaults (1/5/20) at the default multiple (4) block every climb, so heavier tiers are explicit opt-in by mention. (2026-12-13) |
+| opencode-go-ds-glm-minimax | fast: deepseek-v4.1-flash @max → medium: glm-5.3 @high (matrix: heavy) → heavy: minimax-m4 @high (matrix: medium) | 47,619 / 10,870 / 1,351 | 1 : 4.38 : 35.24 | Honest burn on plan go: 1 : 4.38 : 35.24 allowance per standard request (deepseek-v4.1-flash / glm-5.3 / minimax-m4); burn is price-based, unchanged by the 2026-12-13 effort drop max->high on medium/heavy. No costRatio is emitted: plugin tier defaults (1/5/20) at the default multiple (4) block every climb, so heavier tiers are explicit opt-in by mention. (2026-12-13) |
 
 > Capacity = the go allowance ÷ the profile cost of one standard request (10k in / 1k out) — standard requests per month. Burn is the allowance one standard request eats, as a ratio of the pool's fast tier (unrounded derivation, 2 decimals at emit). A `(matrix: …)` mark names a preset model whose shared-rule tier differs from the tier the preset ships it in — the divergence is stated under `## Notes`.
 
@@ -412,7 +413,7 @@ Every matrix cell with its source: `heuristic` (best Agent Arena Index of the cl
 ## Overrides file
 
 - Path: `providers/opencode-go/overrides/opencode-model-router.overrides.jsonc` (rewrite of the same file every run)
-- Presets written: 1, cheapest honest burn first; `activePreset` = `opencode-go-ds-glm-minimax`.
+- Presets written: 2, cheapest honest burn first; `activePreset` = `opencode-go-ds-glm`.
 - The preset object carries only model + reasoning per tier — no costRatio keys anywhere (ADR-0004).
 
 ```jsonc
@@ -420,6 +421,7 @@ Every matrix cell with its source: `heuristic` (best Agent Arena Index of the cl
 // edit pools.yml and re-run `report --provider opencode-go` instead.
 // Copy over ~/.config/opencode/opencode-model-router.overrides.jsonc
 // Plan: go. Standard request profile: 10k input / 1k output tokens, no cache, equal effort across tiers. Snapshot day: 2026-12-12. Unit: allowance burn per standard request (fast = 1).
+// opencode-go-ds-glm — honest burn on plan go: 1 : 1 : 4.38 per standard request.
 // opencode-go-ds-glm-minimax — honest burn on plan go: 1 : 4.38 : 35.24 per standard request.
 // costRatio omitted — plugin tier defaults (1/5/20) apply at the default costCeiling.multiple (4): no tier auto-escalates; mention heavier models explicitly when needed.
 //
@@ -428,14 +430,20 @@ Every matrix cell with its source: `heuristic` (best Agent Arena Index of the cl
 
 {
   "presets": {
+    // burn 1 : 1 : 4.38 per standard request on go (deepseek-v4.1-flash / deepseek-v4.1-flash / glm-5.3)
+    "opencode-go-ds-glm": {
+      "fast": { "model": "opencode-go/deepseek-v4.1-flash", "reasoning": { "effort": "low" } },
+      "medium": { "model": "opencode-go/deepseek-v4.1-flash", "reasoning": { "effort": "max" } },
+      "heavy": { "model": "opencode-go/glm-5.3", "reasoning": { "effort": "max" } }
+    },
     // burn 1 : 4.38 : 35.24 per standard request on go (deepseek-v4.1-flash / glm-5.3 / minimax-m4)
     "opencode-go-ds-glm-minimax": {
       "fast": { "model": "opencode-go/deepseek-v4.1-flash", "reasoning": { "effort": "max" } },
-      "medium": { "model": "opencode-go/glm-5.3", "reasoning": { "effort": "max" } },
-      "heavy": { "model": "opencode-go/minimax-m4", "reasoning": { "effort": "max" } }
+      "medium": { "model": "opencode-go/glm-5.3", "reasoning": { "effort": "high" } },
+      "heavy": { "model": "opencode-go/minimax-m4", "reasoning": { "effort": "high" } }
     }
   },
-  "activePreset": "opencode-go-ds-glm-minimax",
+  "activePreset": "opencode-go-ds-glm",
   "activeMode": "quality"
 }
 ```

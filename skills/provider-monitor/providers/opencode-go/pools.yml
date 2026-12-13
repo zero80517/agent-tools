@@ -33,8 +33,20 @@ pools:
       reasoning_effort: max
     medium:
       model: opencode-go/glm-5.3
-      reasoning_effort: max
+      reasoning_effort: high
     heavy:
       model: opencode-go/minimax-m4
+      reasoning_effort: high
+    notes: "Honest burn on plan go: 1 : 4.38 : 35.24 allowance per standard request (deepseek-v4.1-flash / glm-5.3 / minimax-m4); burn is price-based, unchanged by the 2026-12-13 effort drop max->high on medium/heavy. No costRatio is emitted: plugin tier defaults (1/5/20) at the default multiple (4) block every climb, so heavier tiers are explicit opt-in by mention. (2026-12-13)"
+
+  opencode-go-ds-glm:
+    fast:
+      model: opencode-go/deepseek-v4.1-flash
+      reasoning_effort: low
+    medium:
+      model: opencode-go/deepseek-v4.1-flash
       reasoning_effort: max
-    notes: "Honest burn on plan go: 1 : 4.38 : 35.24 allowance per standard request (deepseek-v4.1-flash / glm-5.3 / minimax-m4). No costRatio is emitted: plugin tier defaults (1/5/20) at the default multiple (4) block every climb, so heavier tiers are explicit opt-in by mention. (2026-12-12)"
+    heavy:
+      model: opencode-go/glm-5.3
+      reasoning_effort: max
+    notes: "Cheaper pool, for when glm-5.3 burns the allowance too fast: honest burn on plan go 1 : 1 : 4.38 allowance per standard request (deepseek-v4.1-flash low / deepseek-v4.1-flash max / glm-5.3 max) — fast and medium share one model so the climb to medium costs no extra allowance per request, and heavy glm-5.3 burns ~8x less than minimax-m4. No costRatio is emitted: plugin tier defaults (1/5/20) at the default multiple (4) block every climb, so heavier tiers are explicit opt-in by mention. (2026-12-13)"
