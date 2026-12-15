@@ -25,7 +25,11 @@ A skill written by someone else, kept in this collection exactly as its author p
 _Avoid_: Fork
 
 **Required skill**:
-A skill included because another skill does not work without it.
+A skill included because another skill does not work without it. A package or CLI is a **Required tool** instead.
+_Avoid_: Dependency
+
+**Required tool**:
+An external package or CLI a skill needs before it can be installed; the install instructions refuse to copy a skill whose required tools are missing. Unlike a **Required skill**, it is not text stored in this project.
 _Avoid_: Dependency
 
 **External project**:
