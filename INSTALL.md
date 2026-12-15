@@ -5,7 +5,7 @@ These steps are shared by all harnesses. Where a step depends on the harness, fo
 - **Claude Code:** [.claude/INSTALL.md](.claude/INSTALL.md)
 - **OpenCode:** [.opencode/INSTALL.md](.opencode/INSTALL.md)
 
-Do the steps once for each harness you use. You need Git.
+Do the steps once for each harness you use. You need Git. The `docx` skill also needs `pandoc` — without it, step 2 skips that one skill.
 
 > [!NOTE]
 > **Agents:** install for the harness you're running in, unless the user asks otherwise. Do step 1 first. The linked files are then available in the cloned project, relative to its root.
@@ -39,8 +39,12 @@ $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $dest | Out-Null
 Get-ChildItem skills -Directory | ForEach-Object {
     $target = Join-Path $dest $_.Name
-    if (Test-Path $target) { Remove-Item $target -Recurse -Force }
-    Copy-Item $_.FullName $target -Recurse
+    if ($_.Name -eq "docx" -and -not (Get-Command pandoc -ErrorAction SilentlyContinue)) {
+        Write-Host "Skipping docx: pandoc is required. Install it and run this step again to get the skill."
+    } else {
+        if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+        Copy-Item $_.FullName $target -Recurse
+    }
 }
 ```
 
@@ -52,6 +56,10 @@ dest="<skills folder>"
 mkdir -p "$dest"
 for src in skills/*/; do
     name=$(basename "$src")
+    if [ "$name" = docx ] && ! command -v pandoc >/dev/null 2>&1; then
+        echo "Skipping docx: pandoc is required. Install it and run this step again to get the skill."
+        continue
+    fi
     rm -rf "${dest:?}/$name" && cp -R "skills/$name" "$dest/$name"
 done
 ```

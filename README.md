@@ -18,6 +18,7 @@ Fetch and follow instructions from https://raw.githubusercontent.com/zero80517/a
 | `writing-skills` | `write-skill` | Guides you through creating, editing and testing skills. | [superpowers](https://github.com/obra/superpowers) (external) |
 | `grill-me` | `plan` | Interviews you relentlessly to sharpen a plan or design. | [mattpocock/skills](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md) |
 | `grill-with-docs` | `plan`, `docs` | The same interview, writing ADRs and a glossary as you go. | [mattpocock/skills](https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md) |
+| `docx` | `docx` | Create, read, edit or manipulate Word documents (.docx/.dotx): tracked changes, comments, find-and-replace, conversion. | [anthropics/skills](https://github.com/anthropics/skills/blob/main/skills/docx/SKILL.md) |
 | `provider-monitor` | `pricing`, `router` | Track configured providers — prices and subscription allowances — over time. | DIY |
 | `vscode-mcp` | `editor` | A wrapper around the external [VSCode MCP](https://github.com/tjx666/vscode-mcp) server — acts on your open VS Code window: LSP diagnostics, symbols, references, renaming, opening files, running commands. This repo ships the skill and a workspace helper, not the server or the extension. | DIY |
 

@@ -34,6 +34,16 @@
       "path": "skills/engineering/domain-modeling",
       "ref": "main",
       "commit": "2b7ab8c9471fad3fca0a9c0c9e1f52153408172b"
+    },
+    {
+      "name": "docx",
+      "repo": "https://github.com/anthropics/skills",
+      "path": "skills/docx",
+      "ref": "main",
+      "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "requires": [
+        "pandoc"
+      ]
     }
   ],
   "external": [

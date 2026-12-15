@@ -2,6 +2,14 @@
 
 This project uses [Semantic Versioning](https://semver.org/). The current version is also in [VERSION](VERSION).
 
+## 1.1.0 - 2026-12-15
+
+### Added
+
+- **`docx` skill** (third-party, [anthropics/skills](https://github.com/anthropics/skills)): stored byte-verbatim at `e4bb5d9` via `scripts/fetch.py --apply` — create, read, edit and manipulate `.docx`/`.dotx` (tracked changes, comments, find-and-replace, conversion). The stored copy is never edited; updates come from the fetch script only
+- **Required tools**: `sources.json` skill entries gain an optional `requires` field (`docx`: `pandoc`), and the step-2 copy loops in [INSTALL.md](INSTALL.md) skip a skill whose required tools are missing — no pandoc, no docx installation, the other skills unaffected. The field is declaration-only: `fetch.py` preserves but never reads it, and the INSTALL.md text is the sole enforcement; the list is an intentionally non-exhaustive subset of the skill's dependencies (LibreOffice `soffice`, `pdftoppm`, npm `docx` are known and deliberately not enforced yet — ADR-0005)
+- **`Required tool` glossary term**: an external package or CLI a skill needs before it can be installed, distinct from **Required skill** (text vs. package), cross-referenced both ways in [GLOSSARY.md](GLOSSARY.md)
+
 ## 1.0.0 - 2026-12-12
 
 ### Breaking
