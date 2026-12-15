@@ -39,10 +39,10 @@ $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $dest | Out-Null
 Get-ChildItem skills -Directory | ForEach-Object {
     $target = Join-Path $dest $_.Name
-    if (Test-Path $target) { Remove-Item $target -Recurse -Force }
     if ($_.Name -eq "docx" -and -not (Get-Command pandoc -ErrorAction SilentlyContinue)) {
         Write-Host "Skipping docx: pandoc is required. Install it and run this step again to get the skill."
     } else {
+        if (Test-Path $target) { Remove-Item $target -Recurse -Force }
         Copy-Item $_.FullName $target -Recurse
     }
 }
