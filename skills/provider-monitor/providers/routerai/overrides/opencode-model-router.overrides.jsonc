@@ -19,6 +19,7 @@
 // Required provider registration in opencode.jsonc:
 //   "meta/muse-ember": {}
 //   "minimax/minimax-m4": {}
+//   "qwen/qwen4-35b-a3b": {}
 //   "z-ai/glm-5.3": {}
 //   "z-ai/glm-5.3-flash": {}
 //   "~anthropic/claude-haiku-latest": {}
@@ -57,6 +58,12 @@
       "fast": { "model": "routerai/z-ai/glm-5.3-flash", "reasoning": { "effort": "low" }, "costRatio": 1 },
       "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1.4 },
       "heavy": { "model": "routerai/minimax/minimax-m4", "reasoning": { "effort": "high" }, "costRatio": 21.66 }
+    },
+    // 476.13 ₽ per 1M tokens (25.53 fast + 27.35 medium + 423.25 heavy)
+    "routerai-qwen-ds-minimax": {
+      "fast": { "model": "routerai/qwen/qwen4-35b-a3b", "reasoning": { "effort": "low" }, "costRatio": 1 },
+      "medium": { "model": "routerai/~deepseek/deepseek-v4-flash-latest", "reasoning": { "effort": "high" }, "costRatio": 1.07 },
+      "heavy": { "model": "routerai/minimax/minimax-m4", "reasoning": { "effort": "high" }, "costRatio": 16.58 }
     },
     // 507.91 ₽ per 1M tokens (19.54 fast + 65.12 medium + 423.25 heavy)
     "routerai-glm-flash-ember-minimax": {
