@@ -3,7 +3,9 @@
 One stdlib-only engine (`scripts/provider_monitor.py`) produces a
 self-contained **pack** per provider. Providers are **directory-discovered**:
 `providers/<id>/manifest.json` registers a pack — no engine change is needed
-to add one. Everything after `snapshot` is offline and deterministic.
+to add one. `report`/`chart` and preview rendering are offline and
+deterministic; the only network paths are provider `snapshot`, the preview's
+live price fetch, and Arena refresh through the system browser.
 
 ## Pipeline
 
@@ -14,8 +16,13 @@ flowchart LR
     S --> R["data/raw/&lt;ts&gt;.json<br/>(untouched payload)"]
     S --> DB[("prices.db (routerai)<br/>go.db (opencode-go)")]
 
+    BOARD["arena.ai/leaderboard/agent"] --> SYS["system browser (Edge/Chrome/Brave)<br/>non-headless, temp profile,<br/>CDP on loopback port"]
+    SYS --> AI["arena_import.py refresh<br/>(parse, guard, atomic write)"]
+    ART["saved page (.html) / payload (.json)<br/>(offline artifact)"] --> AI
+    AI --> A["data/arena/arena_agentic.csv<br/>(shared Agent Arena Index)"]
+    PV["preview_server.py<br/>(loopback only; POST /refresh provider,<br/>POST /arena/refresh, Report)"] --> AI
+    A --> AL["providers/&lt;id&gt;/data/arena_aliases.csv"]
     T["data/model_tiers.json<br/>(shared tier rules)"] --> F
-    A["data/arena/arena_agentic.csv<br/>(shared Agent Arena Index)"] --> AL["providers/&lt;id&gt;/data/arena_aliases.csv"]
     AL --> F["fill_matrix<br/>(one pass, rendered thrice)"]
     DB --> F
 
@@ -25,7 +32,7 @@ flowchart LR
     REP --> OV["providers/&lt;id&gt;/overrides/<br/>opencode-model-router.overrides.jsonc"]
     REP --> IX["reports/index.html<br/>(latest pack per provider, links only)"]
 
-    DB --> PV["preview_server.py<br/>(loopback only; POST /refresh provider)"]
+    DB --> PV
     OV --> AP["apply --provider &lt;id&gt; &lt;preset&gt;<br/>(MERGE-ONLY)"] --> LIVE["~/.config/opencode/<br/>(.bak kept; foreign blocks survive)"]
 ```
 
@@ -38,6 +45,11 @@ flowchart LR
   over each pack's `config.json`; arena index values are joined through
   per-pack `arena_aliases.csv`, with the shared CSV's `catalogue_id` column
   routerai-owned (row fallback scoped by `owns_arena_catalogue_ids`).
+- **Arena refresh is a thin preview adapter** — `arena_import.py` owns fetch
+  (system browser + CDP + stdlib WebSocket), parse, date guard and atomic
+  write of the shared Arena CSV; `preview_server.py` only calls
+  `arena_import.refresh()` under the pipeline lock and redirects with a fixed
+  status token. Offline artifact import (`import_artifact`) remains available.
 - **One validation framework, per-provider rule sets** — R1–R15 assertions
   run at report and apply time, fail-loud, exit 2 (nothing written).
 - **One fill, three renders** — the matrix is computed once per report and
@@ -49,6 +61,10 @@ flowchart LR
 - **Determinism (ADR-0001)** — regeneration is byte-identical: no wall-clock
   in generated text, sorted iteration, `Decimal` 2-dp rounding; the only
   timestamp anywhere is the raw-archive filename.
+- **Arena refresh is explicit and separate (ADR-0006)** — only
+  `arena_import.py` (CLI or preview **Refresh Arena**) fetches the board, in a
+  visible system browser window ~10–20 s; `report`/`chart` read the stored CSV
+  offline and stay byte-deterministic.
 - **Packs never cross-compare** — no chart or report mixes providers; the
   index links only.
 - **Merge-only apply** — `apply` installs only its provider's presets;

@@ -186,5 +186,29 @@ _Avoid_: budget cap, price limit, cost ceiling
 
 **Stale snapshot**:
 An Agent Arena snapshot older than `stale_after_days` (28). Ranks are still used, but
-the report and chart say so explicitly.
+the report and chart say so explicitly, and the preview header marks it stale next
+to the **Refresh Arena** button.
 _Avoid_: outdated, old data
+
+**Board date**:
+The snapshot day stamped on the Agent Arena page itself, stored as
+`snapshot_date` (`YYYY-MM-DD`). It drives staleness and the refresh guard: an older
+board is refused (`OLDER_BOARD`), an equal date is unchanged, and a page with no
+board date still imports but warns because the staleness check cannot age it.
+_Avoid_: fetch date, download date
+
+**Arena refresh**:
+Fetching the live Agent Arena board (`https://arena.ai/leaderboard/agent`) through
+the user's system browser (Edge, Chrome, or Brave — non-headless) driven over CDP on
+a loopback port, then parsing, guarding and atomically rewriting the shared
+`data/arena/arena_agentic.csv`. Started by `arena_import.py refresh` or the preview's
+**Refresh Arena** button; opens a visible browser window for about 10–20 s and
+touches only the board page, never `/api/` or `/nextjs-api/`.
+_Avoid_: scrape, auto-sync, headless fetch
+
+**Arena artifact**:
+A saved Agent Arena board page (`.html`) or extracted payload (`.json`, imported
+with `--json`) that `arena_import.py` parses offline with no browser or network —
+the fallback when a refresh cannot run. Undated artifacts still import with a
+warning; an older board is refused.
+_Avoid_: upload, snapshot file

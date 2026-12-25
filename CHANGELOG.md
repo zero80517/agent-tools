@@ -2,6 +2,19 @@
 
 This project uses [Semantic Versioning](https://semver.org/). The current version is also in [VERSION](VERSION).
 
+## Unreleased
+
+### Added
+
+- **Arena refresh via the system browser (ADR-0006)**: `arena_import.py refresh [--out PATH] [--force]` fetches the live `https://arena.ai/leaderboard/agent` board through an installed Edge/Chrome/Brave (non-headless, fresh temporary profile, visible window ~10–20 s) driven over CDP on a loopback debugging port, using a minimal stdlib RFC 6455 WebSocket client. Parses, guards (an older board is refused with `OLDER_BOARD` unless `--force`; an equal board date is `unchanged` and writes nothing) and atomically writes the shared `data/arena/arena_agentic.csv` (temp file + `os.replace`, no `.bak`). `ArenaImportError` codes: `BROWSER_NOT_FOUND`, `LAUNCH_FAILED`, `BROWSER_TIMEOUT`, `CLOUDFLARE_BLOCKED`, `FETCH_TOO_LARGE`, `PARSE_FAILED`, `OLDER_BOARD`, `WRITE_FAILED`; CLI exit codes 0/1/2. Only the board page is fetched — `/api/` and `/nextjs-api/` are never touched. Offline artifact import (`page.html` or `payload.json --json`) remains unchanged, and undated artifacts still import with a warning
+- **Preview Arena status and Refresh Arena button**: `preview_server.py` header shows the Arena snapshot date, contender count, age and stale flag; `POST /arena/refresh` calls `arena_import.refresh()` under the shared pipeline lock, returns **303** to `/?arena=imported|unchanged|failed-<CODE>` and **409** under `--no-fetch` or a busy lock. The preview remains a thin adapter — no `/arena` page, upload, CDP or parsing logic
+- **`arena_import.py` tests**: `test_arena_import.py`, `test_arena_fetch.py` and `test_preview_arena.py` bring the suite to 236 tests (1 skipped)
+
+### Changed
+
+- **`arena_import.py` owns the full Arena workflow**: `refresh()` (live fetch) and `import_artifact()` (offline) share parse, guard and atomic write; `report`/`chart` remain network-free and byte-deterministic
+- **Docs**: new ADR-0006, ADR-0002 status marked superseded in part, and updated tool contract, SKILL.md, GLOSSARY, ARCHITECTURE and CHANGELOG
+
 ## 1.1.0 - 2026-12-15
 
 ### Added

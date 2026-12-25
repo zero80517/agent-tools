@@ -11,6 +11,9 @@ plus two write endpoints:
                  form-encoded `provider` field) first switches the pack
   POST /report   snapshot + report (+ chart, routerai only), writing today's
                  artefacts
+  POST /arena/refresh  fetch the live Agent Arena board in a browser window
+                 (about 10-20 s) and re-freeze the snapshot; refused under
+                 --no-fetch
 
 Each pack previews independently: a switch never mixes data, stores or UI
 state. Bind is loopback-only (127.0.0.1). One global lock serialises pipeline
@@ -35,6 +38,7 @@ from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import arena_import  # noqa: E402
 import provider_monitor as mon  # noqa: E402
 
 _PIPELINE_LOCK = threading.Lock()
@@ -121,7 +125,69 @@ def _db_days():
     return days, n
 
 
-def _header_block(live_text, days, n_models, warning=False, epoch=None):
+_ARENA_IMPORTED_NOTE = "Arena snapshot refreshed from the live board."
+_ARENA_UNCHANGED_NOTE = "Arena snapshot is already up to date."
+_ARENA_FAIL_REASONS = {
+    "BROWSER_NOT_FOUND": "no supported browser (Edge, Chrome, or Brave) was found.",
+    "LAUNCH_FAILED": "the browser could not be launched.",
+    "BROWSER_TIMEOUT": "the board did not finish loading in time.",
+    "CLOUDFLARE_BLOCKED": "arena.ai is showing a Cloudflare challenge; try again later.",
+    "FETCH_TOO_LARGE": "the fetched page was too large.",
+    "PARSE_FAILED": "the live board page could not be parsed.",
+    "OLDER_BOARD": "the fetched board is older than the saved snapshot.",
+    "WRITE_FAILED": "the snapshot file could not be written.",
+}
+
+
+def _arena_status():
+    """(status text, stale flag) for the frozen Agent Arena snapshot."""
+    try:
+        contenders, snapshot, rank_only = mon.load_agentic()
+    except (OSError, ValueError, KeyError, SystemExit):
+        return "Arena: no snapshot", False
+    if not snapshot:
+        return "Arena: no snapshot", False
+    try:
+        stale_after = int(mon.load_config().get("stale_after_days", 28))
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, SystemExit):
+        stale_after = 28
+    today = datetime.datetime.now(tz=mon.UTC).date().isoformat()
+    age = mon.staleness_days(snapshot, today)
+    count = len(contenders) + len(rank_only)
+    if age is None:
+        return "Arena: %s \u00b7 %d contenders" % (snapshot, count), False
+    text = "Arena: %s \u00b7 %d contenders \u00b7 %dd old" % (
+        snapshot, count, age)
+    return text, age > stale_after
+
+
+def _arena_note(query):
+    """Fixed, escaped note for a GET /?arena=<token> result; never page data."""
+    if not isinstance(query, dict):
+        return ""
+    values = query.get("arena")
+    if isinstance(values, (list, tuple)):
+        token = values[0] if values else ""
+    elif isinstance(values, str):
+        token = values
+    else:
+        token = ""
+    token = str(token).strip()
+    if not token:
+        return ""
+    if token == "imported":
+        return _ARENA_IMPORTED_NOTE
+    if token == "unchanged":
+        return _ARENA_UNCHANGED_NOTE
+    code = token[len("failed-"):] if token.startswith("failed-") else token
+    reason = _ARENA_FAIL_REASONS.get(code)
+    if reason is not None:
+        return "Arena refresh failed: " + reason
+    return "Arena refresh failed: " + html.escape(code)
+
+
+def _header_block(live_text, days, n_models, warning=False, epoch=None,
+                  arena_note=""):
     """The banner row shown only on GET / and the 409/503 pages."""
     today = datetime.datetime.now(tz=mon.UTC).date().isoformat()
     if days:
@@ -132,6 +198,7 @@ def _header_block(live_text, days, n_models, warning=False, epoch=None):
             (" — " + recorded) if recorded else "")
     else:
         snap = "Snapshot: none in the DB"
+    arena_text, arena_stale = _arena_status()
     cls = "banner warn" if warning else "banner"
     parts = []
     parts.append('<div class="livebar">')
@@ -139,8 +206,20 @@ def _header_block(live_text, days, n_models, warning=False, epoch=None):
     parts.append('<div class="banner info">%s</div>' % snap)
     parts.append('<div class="banner info">pack: %s</div>'
                  % html.escape(mon.active_provider().id))
+    parts.append('<div class="banner %s">%s</div>'
+                 % ("warn" if arena_stale else "info",
+                    html.escape(arena_text)))
+    if arena_note:
+        note_cls = "warn" if arena_note.startswith("Arena refresh failed") else "info"
+        parts.append('<div class="banner %s">%s</div>'
+                     % (note_cls, arena_note))
     parts.append('<form method="post" action="/refresh" style="display:inline">'
                  '<button type="submit">Refresh</button></form>')
+    parts.append('<form method="post" action="/arena/refresh" style="display:inline" '
+                 "onsubmit=\"this.querySelector('button').disabled=true;return true\">"
+                 '<button type="submit" title="Opens a browser window (~10\u201320 s), '
+                 'fetches the live Agent Arena board and re-freezes the snapshot">'
+                 'Refresh Arena</button></form>')
     for other in sorted(mon.discover_providers()):
         if other == mon.active_provider().id:
             continue
@@ -165,7 +244,7 @@ def _header_block(live_text, days, n_models, warning=False, epoch=None):
     return "".join(parts)
 
 
-def _render_live():
+def _render_live(arena_note=""):
     """Build a page for GET /. Returns (status, html_text)."""
     cfg = mon.load_config()
     days, n_models = _db_days()
@@ -181,16 +260,17 @@ def _render_live():
             return 503, _error_page(
                 "Live fetch disabled (--no-fetch)", days, n_models,
                 "No snapshot in the DB either — press Report to fetch and record today.",
-                warning=True)
+                warning=True, arena_note=arena_note)
         banner = _header_block("Live fetch disabled (--no-fetch)", days, n_models,
-                               warning=True)
+                               warning=True, arena_note=arena_note)
         return 200, _splice_header(doc, banner)
 
     # Live path: fetch inside the lock.
     if not _PIPELINE_LOCK.acquire(blocking=False):
         return 409, _error_page(
             "a run is already in progress", days, n_models,
-            "A snapshot/report run is in progress; try again in a moment.", warning=True)
+            "A snapshot/report run is in progress; try again in a moment.",
+            warning=True, arena_note=arena_note)
     try:
         try:
             _payload_bytes, payload = mon.fetch_json(cfg["source_url"], cfg["user_agent"])
@@ -209,15 +289,17 @@ def _render_live():
                         "Live unavailable; no snapshot in the DB",
                         days, n_models,
                         "No live prices and no snapshot in the DB — press Report to fetch "
-                        "and record today. (%s)" % detail, warning=True)
-                banner = _header_block(msg, days, n_models, warning=True)
+                        "and record today. (%s)" % detail, warning=True,
+                        arena_note=arena_note)
+                banner = _header_block(msg, days, n_models, warning=True,
+                                       arena_note=arena_note)
                 banner = banner.replace(
                     "</div></div>", "</div><div class=\"banner warn\">%s</div></div>" % detail)
                 return 200, _splice_header(doc, banner)
             return 503, _error_page(
                 "Live unavailable; no snapshot in the DB", days, n_models,
                 "No live prices and no snapshot in the DB — press Report to fetch and "
-                "record today. (%s)" % detail, warning=True)
+                "record today. (%s)" % detail, warning=True, arena_note=arena_note)
 
         live_text = "Live prices: fetched %s" % _now_local()
         try:
@@ -225,14 +307,16 @@ def _render_live():
         except Exception as exc:
             detail = html.escape("%s: %s" % (type(exc).__name__, exc))
             return 500, _error_page(
-                "Render failed", days, n_models, detail, warning=True, tb=traceback.format_exc())
-        banner = _header_block(live_text, days, n_models, epoch=int(time.time()))
+                "Render failed", days, n_models, detail, warning=True,
+                tb=traceback.format_exc(), arena_note=arena_note)
+        banner = _header_block(live_text, days, n_models, epoch=int(time.time()),
+                               arena_note=arena_note)
         return 200, _splice_header(doc, banner)
     finally:
         _PIPELINE_LOCK.release()
 
 
-def _render_go():
+def _render_go(arena_note=""):
     """Build a page for GET / from the opencode-go pack. Returns (status, html).
 
     The go pack previews offline from go.db — its prices are subscription
@@ -245,7 +329,7 @@ def _render_go():
         return 503, _error_page(
             "No snapshot in go.db", days, n_models,
             "Run `snapshot --provider opencode-go` (or press Report) to fetch "
-            "and record the catalogue.", warning=True)
+            "and record the catalogue.", warning=True, arena_note=arena_note)
     con = mon.go_connect()
     try:
         models = mon.go_load_models(con, days[-1])
@@ -259,7 +343,7 @@ def _render_go():
                                    models_by_id, provenance)
     doc = mon.go_charts_html(payload)
     banner = _header_block("OpenCode Go pack — rendered offline from go.db",
-                           days, n_models)
+                           days, n_models, arena_note=arena_note)
     return 200, _splice_header(doc, banner)
 
 
@@ -281,8 +365,10 @@ def _splice_header(doc, banner):
     return doc[:idx] + banner + "\n" + doc[idx:]
 
 
-def _error_page(title, days, n_models, detail, warning=False, tb=None):
-    banner = _header_block(html.escape(title), days, n_models, warning=warning)
+def _error_page(title, days, n_models, detail, warning=False, tb=None,
+                arena_note=""):
+    banner = _header_block(html.escape(title), days, n_models, warning=warning,
+                           arena_note=arena_note)
     tb_html = ""
     if tb:
         tb_html = "<pre>%s</pre>" % html.escape(tb)
@@ -352,6 +438,30 @@ def _run_report():
         _PIPELINE_LOCK.release()
 
 
+def _run_arena_refresh():
+    """Refresh the frozen Agent Arena snapshot via arena_import.refresh().
+
+    Returns (status, token); 303 carries "imported", "unchanged" or
+    "failed-<CODE>" for the redirect note, 409 is a refusal.
+    """
+    if NO_FETCH:
+        return 409, "arena refresh needs the network; server started with --no-fetch"
+    if not _PIPELINE_LOCK.acquire(blocking=False):
+        return 409, "a run is already in progress"
+    try:
+        try:
+            result = arena_import.refresh()
+        except arena_import.ArenaImportError as exc:
+            sys.stderr.write("arena refresh failed: %s\n" % exc)
+            return 303, "failed-%s" % exc.code
+        except Exception:  # broad: log and report a generic failure token
+            sys.stderr.write(traceback.format_exc())
+            return 303, "failed-UNKNOWN"
+        return 303, result.status
+    finally:
+        _PIPELINE_LOCK.release()
+
+
 def _provider_from_body(body):
     """Provider id from a POST body: {"provider": "<id>"} or form-encoded.
 
@@ -404,18 +514,19 @@ class Handler(BaseHTTPRequestHandler):
                 pass
 
     def do_GET(self):
-        path = urllib.parse.urlparse(self.path).path
-        self._safe(self._handle_get, path)
+        parsed = urllib.parse.urlparse(self.path)
+        self._safe(self._handle_get, parsed.path, parsed.query)
 
-    def _handle_get(self, path):
+    def _handle_get(self, path, query=""):
         if path == "/favicon.ico":
             self._send(204, b"")
             return
         if path == "/":
+            note = _arena_note(urllib.parse.parse_qs(query))
             if mon.active_provider().id == "opencode-go":
-                status, body = _render_go()
+                status, body = _render_go(arena_note=note)
             else:
-                status, body = _render_live()
+                status, body = _render_live(arena_note=note)
             self._send(status, body)
             return
         self._send(404, _error_page("404 Not Found", [], 0,
@@ -426,6 +537,19 @@ class Handler(BaseHTTPRequestHandler):
         self._safe(self._handle_post, path)
 
     def _handle_post(self, path):
+        if path == "/arena/refresh":
+            status, token = _run_arena_refresh()
+            if status == 303:
+                location = "/?arena=%s" % urllib.parse.quote(token, safe="")
+                self._send(303, b"", extra={"Location": location})
+                return
+            if status == 409:
+                self._send(409, _error_page("Arena refresh refused", [], 0,
+                                            token, warning=True))
+                return
+            self._send(500, _error_page("Arena refresh failed", [], 0,
+                                        token, warning=True))
+            return
         # Read the body: /refresh uses it to name a provider pack; every other
         # route just drains it so keep-alive stays sane.
         length = int(self.headers.get("Content-Length") or 0)
@@ -463,7 +587,9 @@ def build_parser():
         prog="preview_server.py",
         description="Serve a live in-memory provider-monitor chart (loopback only) "
                     "with Refresh (ephemeral; a body naming a provider switches "
-                    "packs) and Report (snapshot+report+chart) controls.",
+                    "packs), Report (snapshot+report+chart) and Refresh Arena "
+                    "(opens a browser window to fetch and re-freeze the Agent "
+                    "Arena snapshot) controls.",
     )
     p.add_argument("--port", type=int, default=8765, help="port to bind (default 8765)")
     p.add_argument("--provider", default="routerai", metavar="ID",
@@ -472,7 +598,8 @@ def build_parser():
                         "POST /refresh with {\"provider\": \"<id>\"} switches packs.")
     p.add_argument("--no-open", action="store_true", help="do not open a browser")
     p.add_argument("--no-fetch", action="store_true",
-                   help="DB-only render; disable live fetch and /report (no network)")
+                   help="DB-only render; disable live fetch, /report and "
+                        "/arena/refresh (no network; both POSTs return 409)")
     return p
 
 
@@ -492,7 +619,8 @@ def main(argv=None):
     httpd = ThreadingHTTPServer((host, args.port), Handler)
     print("preview server: %s (pack: %s)" % (url, paths.id))
     if args.no_fetch:
-        print("  live fetch disabled (--no-fetch); Report will return 409")
+        print("  live fetch disabled (--no-fetch); Report and Arena refresh "
+              "will return 409")
     if not args.no_open:
         try:
             webbrowser.open(url)

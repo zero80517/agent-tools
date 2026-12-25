@@ -8,9 +8,12 @@ no engine change.
 
 Three scripts ship in `skills/provider-monitor/scripts/`:
 `provider_monitor.py` (DB, report, charts, presets, apply), `arena_import.py`
-(shared frozen ranking CSV), and `preview_server.py` (loopback-only live
-preview). All stdlib-only; only `snapshot` and the preview's live fetch touch
-the network.
+(shared Agent Arena Index CSV: live refresh + offline artifact import), and
+`preview_server.py` (loopback-only live preview). All stdlib-only. Only three
+paths touch the network: provider `snapshot`, the preview's live price fetch
+(`GET /`), and Arena refresh, which drives a system browser over CDP through
+`arena_import.refresh()`. `report`, `chart`, `tiers`, `pools`, `apply`,
+offline `arena_import.py` and preview rendering stay network-free.
 
 ## Commands and exit codes
 
@@ -29,41 +32,72 @@ the network.
 the DB. (The previous `tiers` fetched; that is fixed.) `report` also regenerates
 `reports/index.html` — one section per provider pack, links only, no cross-provider
 comparisons. `preview_server.py` binds 127.0.0.1 only; `POST /refresh
-{"provider": "<id>"}` re-renders that pack in memory. Commands not meaningful for a
-pack refuse loudly (e.g. `endpoints` is routerai-only, `--migrate-manual` is
+{"provider": "<id>"}` switches to that pack and re-renders in memory.
+`GET /` shows an Arena status line (snapshot date, contender count, age, stale
+flag) and a **Refresh Arena** button; `POST /arena/refresh` calls
+`arena_import.refresh()` under the shared pipeline lock and redirects **303** to
+`/?arena=imported|unchanged|failed-<CODE>` (or **409** under `--no-fetch` or a
+busy lock). Preview rendering writes nothing except via the `Report` button and
+Arena refresh (which writes the shared CSV through `arena_import`). No `/arena`
+page, file upload or startup fetch exists. Commands not meaningful for a pack
+refuse loudly (e.g. `endpoints` is routerai-only, `--migrate-manual` is
 opencode-go-only).
 
-## `arena_import.py` (frozen ranking CSV)
+## `arena_import.py` (shared Agent Arena Index CSV)
 
 ```
 python skills/provider-monitor/scripts/arena_import.py page.html
 python skills/provider-monitor/scripts/arena_import.py payload.json --json
+python skills/provider-monitor/scripts/arena_import.py refresh [--out PATH] [--force]
 ```
 
-arena.ai refuses plain HTTP (403 for every User-Agent) and its `robots.txt` disallows
-`/api/` and `/nextjs-api/`, so this script deliberately contains **no network code**.
-Fetch the agentic board (`https://arena.ai/leaderboard/agent`) out-of-band in a browser
-and save the page, or extract the payload as JSON, then import it.
+`arena_import.py` owns the full Arena workflow — fetch, parse, guard and atomic
+write of the shared `data/arena/arena_agentic.csv` (leaderboard-global, read by
+every pack). `report` and `chart` never run it; they read the CSV offline.
 
-- Positional `artifact` — saved page (`.html`, the default mode) or extracted payload
-  (`.json`, requires `--json`). `--out` overrides the target (default: the shared
-  `data/arena/arena_agentic.csv`, leaderboard-global, read by every pack).
-- Parses the ld+json `ItemList` (roster: position + name + slug) and the Next.js RSC
-  payload (`avgScore`, `sessions`, org, rank), then derives
+- **Live refresh** — `refresh [--out PATH] [--force]` (Python:
+  `refresh(out=None, force=False) -> ImportResult`) fetches
+  `BOARD_URL = https://arena.ai/leaderboard/agent` through the user's installed
+  system browser (Edge, Chrome, or Brave; non-headless) driven over the Chrome
+  DevTools Protocol on a loopback debugging port. The browser uses a fresh
+  temporary profile, a visible window (~10–20 s), and is closed with the temp
+  profile removed in a `finally` block. Only the board page is fetched —
+  `/api/` and `/nextjs-api/` are never touched (robots-disallowed); HTML is
+  capped at `MAX_HTML_BYTES` (32 MiB). Stdlib only (minimal RFC 6455 WebSocket
+  client + CDP); `ARENA_BROWSER` overrides browser discovery.
+- **Offline import** — `page.html` (saved page, default mode) or `payload.json`
+  (`--json`, extracted payload); calls `import_artifact(html, out=None) ->
+  ImportResult` with no browser and no network.
+- Parses the ld+json `ItemList` (roster: position + name + slug) and the
+  Next.js RSC payload (`avgScore`, `sessions`, org, rank), then derives
   `index = 1100 + 1000 * avgScore`.
 - Writes deterministic columns: `catalogue_id, arena_name, effort, rank, index,
-  sessions, contender, snapshot_date`.
-- Carries an existing `catalogue_id` forward by contender slug — the name → catalogue
-  mapping is a human decision, never invented by a scrape. Contenders with no id become
-  **rank-only contenders** (rank shown, no price, cannot fill a cell); none are dropped.
-- Exit codes: **0** ok, **1** on a missing/unknown artifact or a parse failure (argparse
-  usage errors exit **2**). A page
-  with no board date still imports but prints
-  `warning: no board date found; the staleness check cannot age this snapshot` to
-  stderr. Never writes the DB.
+  sessions, contender, snapshot_date`, sorted by rank then contender.
+- Carries an existing `catalogue_id` forward by contender slug — the name →
+  catalogue mapping is a human decision, never invented by a scrape. Contenders
+  with no id become **rank-only contenders** (rank shown, no price, cannot fill
+  a cell); none are dropped.
+- **Atomic write**: rendered CSV → temp file in the target directory +
+  `os.replace`; the target changes only after parse and guards succeed. No
+  `.bak` is kept (the CSV is regenerated data, not hand-edited state).
+- **Guards**: a dated board older than the existing CSV's snapshot date fails
+  with `OLDER_BOARD` (offline import has no override; `refresh --force` skips
+  the date guard). An equal date is `unchanged` with no write on `refresh`; an
+  offline artifact with the same date is allowed, and reports `unchanged` when
+  its rendered bytes are identical. An undated artifact still imports but
+  prints `warning: no board date found; the staleness check cannot age this
+  snapshot` to stderr.
+- `ImportResult(status, board_date, rows, unresolved, out)` — `status` is
+  `"imported"` or `"unchanged"`. `ArenaImportError` carries a code:
+  `BROWSER_NOT_FOUND`, `LAUNCH_FAILED`, `BROWSER_TIMEOUT`, `CLOUDFLARE_BLOCKED`,
+  `FETCH_TOO_LARGE`, `PARSE_FAILED`, `OLDER_BOARD`, `WRITE_FAILED`.
+- Exit codes: **0** ok (imported or unchanged), **1** on `ArenaImportError`
+  (`error: [CODE] …` on stderr; missing/unknown artifact, parse/guard/write/fetch
+  failure), **2** on argparse usage errors. Never writes the DB or report
+  artifacts.
 
 The script stays stdlib-only. The suite lives at the repo root:
-`python -m unittest discover -s tests/provider-monitor` (117 tests).
+`python -m unittest discover -s tests/provider-monitor` (236 tests).
 
 
 ## What `snapshot` stores
@@ -438,8 +472,9 @@ provider families it does not recognise:
 - With one day there is no `<polyline>` (a single point cannot form a line); the
   styling shows on the markers and value labels, and a "not a trend" banner is drawn.
 - `scripts/preview_server.py` renders the same template in memory (`live_chart_html`,
-  `build_chart_html`); preview rendering never writes `data/` and only its `Report`
-  button writes artifacts.
+  `build_chart_html`); preview rendering writes nothing except the `Report` button
+  (snapshot/report/chart artifacts) and the **Refresh Arena** button (which writes
+  the shared `data/arena/arena_agentic.csv` through `arena_import.refresh()`).
 
 ## Chart colours and styles (`vendor_colors`, `vendor_styles`)
 
@@ -559,8 +594,9 @@ Edit `config.json`; no code change:
   resolved through one map so the matrix cap and preset ceiling cannot drift apart.
   Effective caps: fast 500, medium 500, heavy 1000 ₽.
 - `stale_after_days` — **28**; when the `arena_agentic.csv` `snapshot_date` is older than
-  this, `report` prints a staleness warning banner. `alt_margin` (10 index points) sets
-  the margin for the `Over cap:` flag.
+  this, `report` prints a staleness warning banner and the preview header marks the
+  Arena status stale. `alt_margin` (10 index points) sets the margin for the
+  `Over cap:` flag.
 - `vendor_colors`, `vendor_styles` — chart styling.
 - `monitored_dims` — `["input","output","sum"]`; drives `import`/reprices only, not a
   rendered per-dimension matrix. `dim_sources` maps a dim to its `pricing` key

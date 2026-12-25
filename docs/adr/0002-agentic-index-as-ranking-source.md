@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Superseded in part by ADR-0006 (fetching is now in-band via arena_import.py).
+
 Every matrix cell used to be filled by the **newest** LMArena-ranked model of the
 right class under its tier's ceiling: `rank` and `rating` came from
 `data/arena_scores.csv` (LMArena `text` board, `webdev` as a fallback on a
