@@ -42,6 +42,7 @@
       {"contains": "chat", "tier": "medium"}
     ],
     "moonshotai": [
+      {"contains": "k3.2-flash", "tier": "fast"},
       {"contains": "k3.1-pro", "tier": "heavy"},
       {"contains": "k3", "tier": "medium"},
       {"contains": "k2.7-code", "tier": "medium"},
