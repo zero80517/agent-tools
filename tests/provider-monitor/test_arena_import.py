@@ -77,7 +77,7 @@ EXPECTED_ROWS = [
         "arena_name": "GPT-6 Astra (Max)",
         "effort": "Max",
         "rank": 1,
-        "index": "1434.1",
+        "index": "1334.1",
         "sessions": 9146,
         "contender": "gpt-6-astra-max",
         "snapshot_date": "2026-12-23",
@@ -87,7 +87,7 @@ EXPECTED_ROWS = [
         "arena_name": "Claude Fable 5.2 (Low)",
         "effort": "Low",
         "rank": 2,
-        "index": "1334.1",
+        "index": "1234.1",
         "sessions": 8882,
         "contender": "claude-fable-5.2-low",
         "snapshot_date": "2026-12-23",
@@ -97,7 +97,7 @@ EXPECTED_ROWS = [
         "arena_name": "DeepSeek-V4-Pro (High, 20260813)",
         "effort": "High",
         "rank": 3,
-        "index": "821.6",
+        "index": "721.6",
         "sessions": 5000,
         "contender": "deepseek-v4-pro",
         "snapshot_date": "2026-12-23",
@@ -106,16 +106,16 @@ EXPECTED_ROWS = [
 
 EXPECTED_CSV = (
     "catalogue_id,arena_name,effort,rank,index,sessions,contender,snapshot_date\n"
-    ",GPT-6 Astra (Max),Max,1,1434.1,9146,gpt-6-astra-max,2026-12-23\n"
-    ",Claude Fable 5.2 (Low),Low,2,1334.1,8882,claude-fable-5.2-low,2026-12-23\n"
-    ',"DeepSeek-V4-Pro (High, 20260813)",High,3,821.6,5000,deepseek-v4-pro,2026-12-23\n'
+    ",GPT-6 Astra (Max),Max,1,1334.1,9146,gpt-6-astra-max,2026-12-23\n"
+    ",Claude Fable 5.2 (Low),Low,2,1234.1,8882,claude-fable-5.2-low,2026-12-23\n"
+    ',"DeepSeek-V4-Pro (High, 20260813)",High,3,721.6,5000,deepseek-v4-pro,2026-12-23\n'
 ).encode("utf-8")
 
 EXPECTED_CSV_OPENAI_ID = (
     "catalogue_id,arena_name,effort,rank,index,sessions,contender,snapshot_date\n"
-    "openai/gpt-6-astra,GPT-6 Astra (Max),Max,1,1434.1,9146,gpt-6-astra-max,2026-12-23\n"
-    ",Claude Fable 5.2 (Low),Low,2,1334.1,8882,claude-fable-5.2-low,2026-12-23\n"
-    ',"DeepSeek-V4-Pro (High, 20260813)",High,3,821.6,5000,deepseek-v4-pro,2026-12-23\n'
+    "openai/gpt-6-astra,GPT-6 Astra (Max),Max,1,1334.1,9146,gpt-6-astra-max,2026-12-23\n"
+    ",Claude Fable 5.2 (Low),Low,2,1234.1,8882,claude-fable-5.2-low,2026-12-23\n"
+    ',"DeepSeek-V4-Pro (High, 20260813)",High,3,721.6,5000,deepseek-v4-pro,2026-12-23\n'
 ).encode("utf-8")
 
 SEED_OLDER_DATED = (
@@ -141,7 +141,7 @@ SEED_UNDATED = (
 ).encode("utf-8")
 
 
-def make_html(items=None, rows=None, stamp="Dec 23, 2026"):
+def make_html(items=None, rows=None, stamp="Dec 23, 2026", entries=None):
     """Synthetic saved board page: ld+json ItemList + RSC rows + date stamp."""
     if items is None:
         items = ITEMS
@@ -166,6 +166,9 @@ def make_html(items=None, rows=None, stamp="Dec 23, 2026"):
         # Mirror the page: the RSC stream embeds JSON with escaped quotes.
         encoded = json.dumps(json.dumps(row))
         parts.append("<script>self.__next_f.push([1,%s])</script>" % encoded)
+    for entry in entries or []:
+        encoded = json.dumps(json.dumps(entry))
+        parts.append("<script>self.__next_f.push([1,%s])</script>" % encoded)
     parts.append("</body></html>")
     return "\n".join(parts)
 
@@ -189,6 +192,92 @@ class _TempDirMixin:
             except SystemExit as exc:
                 code = exc.code
         return code, out.getvalue(), err.getvalue()
+
+
+class ParseIndexScoreTests(_TempDirMixin, unittest.TestCase):
+    """indexScore is primary; rows without it fall back to 1000 + 1000*avg."""
+
+    def test_row_index_score_is_parsed_and_preferred_over_avg_score_formula(self):
+        rows_payload = [
+            {
+                "rank": 1,
+                "contenderName": "gpt-6-astra-max",
+                "model": "gpt-6",
+                "modelOrganization": "OpenAI",
+                "avgScore": {"value": 0.3341},
+                "indexScore": 1400.04,
+                "sessions": 9146,
+                "rankSpread": 3,
+            },
+        ]
+        items = [ITEMS[0]]
+        html = make_html(items=items, rows=rows_payload)
+        parsed = ai.parse_rsc_payload(html)
+        entry = parsed["gpt-6-astra-max"]
+        self.assertEqual(entry["avg_score"], 0.3341)
+        self.assertEqual(entry["index_score"], 1400.04)
+        rows = ai.build_rows(html)
+        # avgScore alone would give 1334.1; indexScore wins and rounds to 1 dp.
+        self.assertEqual(rows[0]["index"], "1400.0")
+
+    def test_row_without_index_score_falls_back_to_base_1000_formula(self):
+        parsed = ai.parse_rsc_payload(make_html())
+        self.assertEqual(
+            [parsed[slug]["index_score"] for slug in
+             ("gpt-6-astra-max", "claude-fable-5.2-low", "deepseek-v4-pro")],
+            [None, None, None],
+        )
+        rows = ai.build_rows(make_html())
+        self.assertEqual([row["index"] for row in rows], ["1334.1", "1234.1", "721.6"])
+
+    def test_missing_index_score_does_not_bleed_from_next_row(self):
+        rows_payload = [
+            {
+                "rank": 1,
+                "contenderName": "gpt-6-astra-max",
+                "model": "gpt-6",
+                "avgScore": {"value": 0.1},
+                "sessions": 1,
+            },
+            {
+                "rank": 2,
+                "contenderName": "claude-fable-5.2-low",
+                "model": "claude",
+                "avgScore": {"value": 0.2},
+                "indexScore": 1777.7,
+                "sessions": 2,
+            },
+        ]
+        items = ITEMS[:2]
+        html = make_html(items=items, rows=rows_payload)
+        rows = ai.build_rows(html)
+        # Row 1 has no indexScore: fallback 1100.0, never row 2's 1777.7.
+        self.assertEqual([row["index"] for row in rows], ["1100.0", "1777.7"])
+
+    def test_entries_index_score_preferred_and_nested_signal_score_ignored(self):
+        entries = [
+            {
+                "contenderName": "gpt-6-astra-max",
+                "modelKey": "gpt-6-astra-max",
+                "indexScore": 1401.234,
+                "rank": 1,
+                "signals": {"praise_complaint": {"indexScore": 1800.0}},
+            },
+            {
+                "contenderName": "claude-fable-5.2-low",
+                "modelKey": "claude-fable-5.2-low",
+                "indexScore": 1235.57,
+                "rank": 2,
+                "signals": {"read_redundancy": {"indexScore": 1900.0}},
+            },
+        ]
+        html = make_html(entries=entries)
+        parsed = ai.parse_rsc_payload(html)
+        self.assertEqual(parsed["gpt-6-astra-max"]["index_score"], 1401.234)
+        self.assertEqual(parsed["claude-fable-5.2-low"]["index_score"], 1235.57)
+        self.assertIsNone(parsed["deepseek-v4-pro"]["index_score"])
+        rows = ai.build_rows(html)
+        self.assertEqual([row["index"] for row in rows], ["1401.2", "1235.6", "721.6"])
 
 
 class OfflineCharacterizationTests(_TempDirMixin, unittest.TestCase):
@@ -225,9 +314,9 @@ class OfflineCharacterizationTests(_TempDirMixin, unittest.TestCase):
             out.read_bytes(),
             (
                 "catalogue_id,arena_name,effort,rank,index,sessions,contender,snapshot_date\n"
-                "openai/gpt-6-astra,GPT-6 Astra (Max),Max,1,1434.1,9146,gpt-6-astra-max,2026-12-23\n"
-                "anthropic/claude-fable-5.2,Claude Fable 5.2 (Low),Low,2,1334.1,8882,claude-fable-5.2-low,2026-12-23\n"
-                ',"DeepSeek-V4-Pro (High, 20260813)",High,3,821.6,5000,deepseek-v4-pro,2026-12-23\n'
+                "openai/gpt-6-astra,GPT-6 Astra (Max),Max,1,1334.1,9146,gpt-6-astra-max,2026-12-23\n"
+                "anthropic/claude-fable-5.2,Claude Fable 5.2 (Low),Low,2,1234.1,8882,claude-fable-5.2-low,2026-12-23\n"
+                ',"DeepSeek-V4-Pro (High, 20260813)",High,3,721.6,5000,deepseek-v4-pro,2026-12-23\n'
             ).encode("utf-8"),
         )
         self.assertEqual(
@@ -462,6 +551,18 @@ class RefreshTests(_TempDirMixin, unittest.TestCase):
         self.assertEqual(result.status, "imported")
         self.assertEqual(result.board_date, "2026-12-23")
         self.assertEqual(result.unresolved, 2)
+        self.assertEqual(out.read_bytes(), EXPECTED_CSV_OPENAI_ID)
+
+    def test_equal_date_different_content_is_imported_and_rewritten(self):
+        out = self.dir / "arena.csv"
+        out.write_bytes(SEED_EQUAL_DATED_STALE)
+        with mock.patch.object(ai, "fetch_board_html", return_value=make_html()):
+            result = ai.refresh(out)
+        self.assertEqual(result.status, "imported")
+        self.assertEqual(result.board_date, "2026-12-23")
+        self.assertEqual(result.rows, 3)
+        self.assertEqual(result.unresolved, 2)
+        self.assertEqual(result.out, out)
         self.assertEqual(out.read_bytes(), EXPECTED_CSV_OPENAI_ID)
 
     def test_equal_date_is_unchanged_without_write(self):

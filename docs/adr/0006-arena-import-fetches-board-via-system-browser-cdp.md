@@ -85,3 +85,13 @@ usage. `ImportResult(status, board_date, rows, unresolved, out)` returns
   or a busy pipeline lock; otherwise it redirects 303 to
   `/?arena=imported|unchanged|failed-<CODE>` and the fixed banner is escaped.
 - The default environment stays dependency-free; only the stdlib is used.
+
+## Amendment (2026-12-25)
+
+An equal fetch date no longer short-circuits to `unchanged`: `refresh` now
+renders the candidate CSV and compares bytes exactly as offline
+`import_artifact` does. Identical content is `unchanged` with no write; changed
+content is rewritten atomically and reports `imported` (under `--force` the
+date guard stays bypassed). The parsed index basis was also corrected to each
+contender's own `indexScore` (`1000 + 1000 * avgScore` fallback); indexes stored
+before this date were +100 too high, and historical reports keep their numbers.

@@ -48,9 +48,9 @@ With plugin tier defaults (fast 1/medium 5/heavy 20 weighted requests) at the de
 
 | Tier | Anthropic | OpenAI | DeepSeek | Kimi | Meta | Qwen | GLM | Google | MiniMax | xAI | Meituan | Reflection | StepFun | Subquadratic | Tencent | TypeSafe | Xiaomi |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| fast | Claude Haiku 5.5 (1211.4, #37) | GPT-6 Luna (1192.0, #50) | DeepSeek V4.1 Flash 1214 (1202.8, #42) | Kimi K3.2 Flash (1324.2, #20) | — | Qwen3.8 Flash (1155.6, #60) | GLM-5.3-Flash (1169.3, #57) | — | MiniMax M3.1 Flash (1145.0, #64) | — | — | — | — | — | — | — | MiMo-V2.6-Flash (1191.3, #51) |
-| medium | — | — | — | Kimi K3 (1199.3, #47) | — | Qwen3.7 Plus (1062.5, #74) | — | — | MiniMax M4 (1314.4, #22) | — | — | — | Step 5 (1147.0, #63) | — | Hy4 (1246.3, #32) | — | — |
-| heavy | — | — | — | Kimi K3.1 Pro (1255.8, #29) | — | Qwen4 Max (1266.0, #28) | GLM-5.4 (1232.2, #34) | Gemini 4 Argon (1326.1, #19) | — | — | — | — | — | — | — | — | MiMo-V2.6-Pro (1208.0, #38) |
+| fast | Claude Haiku 5.5 (1111.4, #37) | GPT-6 Luna (1092.0, #50) | DeepSeek V4.1 Flash 1214 (1153.6, #30) | Kimi K3.2 Flash (1224.2, #20) | — | Qwen3.8 Flash (1055.6, #60) | GLM-5.3-Flash (1069.3, #57) | — | MiniMax M3.1 Flash (1045.0, #64) | — | — | — | — | — | — | — | MiMo-V2.6-Flash (1091.3, #51) |
+| medium | — | — | — | Kimi K3 (1099.3, #47) | — | Qwen3.7 Plus (962.5, #74) | — | — | MiniMax M4 (1214.4, #22) | — | — | — | Step 5 (1047.0, #63) | — | Hy4 (1146.3, #32) | — | — |
+| heavy | — | — | — | Kimi K3.1 Pro (1155.8, #29) | — | Qwen4 Max (1166.0, #28) | GLM-5.4 (1132.2, #34) | Gemini 4 Argon (1226.1, #19) | — | — | — | — | — | — | — | — | MiMo-V2.6-Pro (1108.0, #38) |
 
 > Each cell is `model (index, #rank)` — the best Agent Arena Index among that vendor's eligible ranked chat/decision models classified into that tier. Cells filled: 18 / 51; a vendor with no such model in a tier is an honest empty (`—`). Full picks, priced alternatives and the ∞ models are under `## Alternatives`.
 
@@ -60,45 +60,45 @@ Capacity = the go allowance ÷ the profile cost of one standard request (10k in 
 
 | Model | Type | In $/1M | Out $/1M | go $/mo | go-plus $/mo | go-teams $/mo | Capacity (go) | Burn vs fast | Peak | Flags | Effort | Arena Index | Rank |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| beam-contributor | chat | 0 | 0 | — | — | — | ∞ | — | — | free, limited_regions, training | low/medium/high/xhigh/max | 1065.0 | 73 |
-| claude-haiku-5-5 | chat | 0.1 | 0.5 | 15 | 60 | 20 | 10,000 | 4.76 | — | featured | low/medium/high/xhigh/max | 1211.4 | 37 |
+| beam-contributor | chat | 0 | 0 | — | — | — | ∞ | — | — | free, limited_regions, training | low/medium/high/xhigh/max | 965.0 | 73 |
+| claude-haiku-5-5 | chat | 0.1 | 0.5 | 15 | 60 | 20 | 10,000 | 4.76 | — | featured | low/medium/high/xhigh/max | 1111.4 | 37 |
 | deepseek-v4-pro | chat | 0.66 | 1.98 | 15 | 60 | 20 | 1,748 | 27.24 | ×2 weekday UTC 01:00–04:00 and 06:00–10:00 | — | high/max | — | — |
-| deepseek-v4.1-flash | chat | 0.15 | 0.6 | 100 | 200 | 105 | 47,619 | 1 | ×2 weekday UTC 01:00–04:00 and 06:00–10:00 | featured | low/high/max | 1202.8 | 42 |
+| deepseek-v4.1-flash | chat | 0.15 | 0.6 | 100 | 200 | 105 | 47,619 | 1 | ×2 weekday UTC 01:00–04:00 and 06:00–10:00 | featured | low/high/max | 1153.6 | 30 |
 | deepseek-v4.1-flash-fast | chat | 0.3 | 1.2 | 20 | 80 | 25 | 4,762 | 10 | ×2 weekday UTC 01:00–04:00 and 06:00–10:00 | — | low/high/max | — | — |
-| gemini-4-argon | chat | 4 | 20 | 15 | 60 | 20 | 250 | 190.48 | — | — | low/medium/high | 1326.1 | 19 |
+| gemini-4-argon | chat | 4 | 20 | 15 | 60 | 20 | 250 | 190.48 | — | — | low/medium/high | 1226.1 | 19 |
 | gemini-decision-1 | decision | 0.1 | 0 | 10 | 40 | 15 | 10,000 | 4.76 | — | — | — | — | — |
 | gemini-decision-2 | decision | 0.1 | 0 | 10 | 40 | 15 | 10,000 | 4.76 | — | — | — | — | — |
 | gemini-embedding-2 | embedding | 0.2 | 0 | 10 | 40 | 15 | 5,000 | 9.52 | — | — | — | — | — |
-| glm-5.3 | chat | 1.4 | 4.4 | 200 | 400 | 205 | 10,870 | 4.38 | — | featured | low/high/max | 1201.7 | 45 |
+| glm-5.3 | chat | 1.4 | 4.4 | 200 | 400 | 205 | 10,870 | 4.38 | — | featured | low/high/max | 1101.7 | 45 |
 | glm-5.3-fast | chat | 2.8 | 8.8 | 20 | 80 | 25 | 543 | 87.62 | — | — | low/high/max | — | — |
-| glm-5.3-flash | chat | 0.15 | 0.5 | 60 | 180 | 65 | 30,000 | 1.59 | — | — | low/high/max | 1169.3 | 57 |
-| glm-5.4 | chat | 1.4 | 4.4 | 15 | 60 | 20 | 815 | 58.41 | — | — | low/high/max | 1232.2 | 34 |
+| glm-5.3-flash | chat | 0.15 | 0.5 | 60 | 180 | 65 | 30,000 | 1.59 | — | — | low/high/max | 1069.3 | 57 |
+| glm-5.4 | chat | 1.4 | 4.4 | 15 | 60 | 20 | 815 | 58.41 | — | — | low/high/max | 1132.2 | 34 |
 | gpt-5.6-luna | chat | 0.2 | 1.2 | 15 | 60 | 20 | 4,688 | 10.16 | — | — | none/low/medium/high/xhigh/max | — | — |
-| gpt-6-luna | chat | 0.1 | 0.5 | 15 | 60 | 20 | 10,000 | 4.76 | — | featured | none/low/medium/high/xhigh/max | 1192.0 | 50 |
+| gpt-6-luna | chat | 0.1 | 0.5 | 15 | 60 | 20 | 10,000 | 4.76 | — | featured | none/low/medium/high/xhigh/max | 1092.0 | 50 |
 | gpt-6-luna-decision | decision | 0.1 | 0 | 10 | 40 | 15 | 10,000 | 4.76 | — | limited_regions | — | — | — |
-| grok-4.7 | chat | 2 | 6 | 15 | 60 | 20 | 577 | 82.54 | — | limited_regions | low/medium/high/xhigh | 1202.2 | 44 |
-| hy4 | chat | 0.834 | 2.501 | 60 | 240 | 65 | 5,535 | 8.60 | — | — | none/high | 1246.3 | 32 |
+| grok-4.7 | chat | 2 | 6 | 15 | 60 | 20 | 577 | 82.54 | — | limited_regions | low/medium/high/xhigh | 1102.2 | 44 |
+| hy4 | chat | 0.834 | 2.501 | 60 | 240 | 65 | 5,535 | 8.60 | — | — | none/high | 1146.3 | 32 |
 | hy4-flash | chat | 0.07 | 0.281 | 100 | 200 | 105 | 101,937 | 0.47 | — | featured | none/high | — | — |
 | iceman-contributor-free | chat | 0 | 0 | — | — | — | ∞ | — | — | free, training | — | — | — |
 | jev-1.14 | decision | 0.042 | 0 | 10 | 40 | 15 | 23,810 | 2 | — | limited_regions | — | — | — |
 | jev-1.16 | decision | 0.021 | 0 | 10 | 40 | 15 | 47,619 | 1 | — | limited_regions | — | — | — |
-| kimi-k3 | chat | 3 | 15 | 15 | 60 | 20 | 333 | 142.86 | — | — | max | 1199.3 | 47 |
-| kimi-k3.1-pro | chat | 2 | 10 | 60 | 120 | 65 | 2,000 | 23.81 | — | featured | low/high/max | 1255.8 | 29 |
+| kimi-k3 | chat | 3 | 15 | 15 | 60 | 20 | 333 | 142.86 | — | — | max | 1099.3 | 47 |
+| kimi-k3.1-pro | chat | 2 | 10 | 60 | 120 | 65 | 2,000 | 23.81 | — | featured | low/high/max | 1155.8 | 29 |
 | kimi-k3.1-pro-fast | chat | 4 | 20 | 20 | 80 | 25 | 333 | 142.86 | — | — | low/high/max | — | — |
-| kimi-k3.2-flash | chat | 0.3 | 1.2 | 15 | 60 | 20 | 3,571 | 13.33 | — | featured | low/high/max | 1324.2 | 20 |
+| kimi-k3.2-flash | chat | 0.3 | 1.2 | 15 | 60 | 20 | 3,571 | 13.33 | — | featured | low/high/max | 1224.2 | 20 |
 | longcat-2.5 | chat | 0.3 | 1.2 | 60 | 240 | 65 | 14,286 | 3.33 | — | — | — | — | — |
-| mimo-v2.6-flash | chat | 0.14 | 0.28 | 60 | 120 | 65 | 35,714 | 1.33 | — | — | — | 1191.3 | 51 |
-| mimo-v2.6-pro | chat | 0.435 | 0.87 | 15 | 60 | 20 | 2,874 | 16.57 | — | — | — | 1208.0 | 38 |
-| minimax-m3 | chat | 0.3 | 1.2 | 60 | 180 | 65 | 14,286 | 3.33 | — | — | — | 1053.2 | 75 |
-| minimax-m3.1-flash | chat | 0.15 | 0.6 | 20 | 80 | 25 | 9,524 | 5 | — | — | low/medium/high/xhigh/max | 1145.0 | 64 |
-| minimax-m4 | chat | 0.8 | 3.1 | 15 | 60 | 20 | 1,351 | 35.24 | — | — | low/medium/high/xhigh/max | 1314.4 | 22 |
+| mimo-v2.6-flash | chat | 0.14 | 0.28 | 60 | 120 | 65 | 35,714 | 1.33 | — | — | — | 1091.3 | 51 |
+| mimo-v2.6-pro | chat | 0.435 | 0.87 | 15 | 60 | 20 | 2,874 | 16.57 | — | — | — | 1108.0 | 38 |
+| minimax-m3 | chat | 0.3 | 1.2 | 60 | 180 | 65 | 14,286 | 3.33 | — | — | — | 953.2 | 75 |
+| minimax-m3.1-flash | chat | 0.15 | 0.6 | 20 | 80 | 25 | 9,524 | 5 | — | — | low/medium/high/xhigh/max | 1045.0 | 64 |
+| minimax-m4 | chat | 0.8 | 3.1 | 15 | 60 | 20 | 1,351 | 35.24 | — | — | low/medium/high/xhigh/max | 1214.4 | 22 |
 | muse-ember-1.1 | chat | 0.07 | 0.35 | 60 | 240 | 65 | 57,143 | 0.83 | — | limited_regions | minimal/low/medium/high/xhigh/max | — | — |
 | qwen3-embedding-8b | embedding | 0.01 | 0 | 10 | 40 | 15 | 100,000 | 0.48 | — | — | — | — | — |
-| qwen3.7-plus | chat | 0.4 | 1.6 | 60 | 180 | 65 | 10,714 | 4.44 | — | — | — | 1062.5 | 74 |
-| qwen3.8-flash | chat | 0.15 | 0.47 | 30 | 90 | 35 | 15,228 | 3.13 | — | — | low/medium/xhigh | 1155.6 | 60 |
-| qwen3.8-max | chat | 2 | 6 | 15 | 60 | 20 | 577 | 82.54 | — | — | low/medium/xhigh | 1200.0 | 46 |
-| qwen4-max | chat | 1.5 | 4.5 | 15 | 60 | 20 | 769 | 61.90 | — | — | low/high/xhigh | 1266.0 | 28 |
-| step-5 | chat | 1 | 2.7 | 15 | 60 | 20 | 1,181 | 40.32 | — | featured | low/medium/high/xhigh/max | 1147.0 | 63 |
+| qwen3.7-plus | chat | 0.4 | 1.6 | 60 | 180 | 65 | 10,714 | 4.44 | — | — | — | 962.5 | 74 |
+| qwen3.8-flash | chat | 0.15 | 0.47 | 30 | 90 | 35 | 15,228 | 3.13 | — | — | low/medium/xhigh | 1055.6 | 60 |
+| qwen3.8-max | chat | 2 | 6 | 15 | 60 | 20 | 577 | 82.54 | — | — | low/medium/xhigh | 1100.0 | 46 |
+| qwen4-max | chat | 1.5 | 4.5 | 15 | 60 | 20 | 769 | 61.90 | — | — | low/high/xhigh | 1166.0 | 28 |
+| step-5 | chat | 1 | 2.7 | 15 | 60 | 20 | 1,181 | 40.32 | — | featured | low/medium/high/xhigh/max | 1047.0 | 63 |
 | subq-savant-1.4 | chat | 0.1 | 0.5 | 30 | 120 | 35 | 20,000 | 2.38 | — | limited_regions, beta | low/high/max | — | — |
 | subq-savant-1.5 | chat | 0.1 | 0.5 | 30 | 120 | 35 | 20,000 | 2.38 | — | limited_regions, featured, beta | low/high/max | — | — |
 | text-embedding-3-small | embedding | 0.02 | 0 | 10 | 40 | 15 | 50,000 | 0.95 | — | limited_regions | — | — | — |
@@ -111,7 +111,7 @@ Same-vendor, same-tier, ranked, non-pick models. Eligible alternatives lost thei
 
 ### Anthropic
 
-- **fast** — Claude Haiku 5.5 High — 10,000 req/mo — index 1211.4 — #37
+- **fast** — Claude Haiku 5.5 High — 10,000 req/mo — index 1111.4 — #37
 
 - **medium** — Empty — no eligible ranked model of this class for this vendor.
 
@@ -120,9 +120,9 @@ Same-vendor, same-tier, ranked, non-pick models. Eligible alternatives lost thei
 
 ### OpenAI
 
-- **fast** — GPT-6 Luna Max — 10,000 req/mo — index 1192.0 — #50
-  - GPT-6 Luna Medium — 10,000 req/mo — index 1149.5 — #62
-  - GPT-6 Luna Low — 10,000 req/mo — index 1113.3 — #67
+- **fast** — GPT-6 Luna Max — 10,000 req/mo — index 1092.0 — #50
+  - GPT-6 Luna Medium — 10,000 req/mo — index 1049.5 — #62
+  - GPT-6 Luna Low — 10,000 req/mo — index 1013.3 — #67
 
 - **medium** — Empty — no eligible ranked model of this class for this vendor.
 
@@ -131,7 +131,7 @@ Same-vendor, same-tier, ranked, non-pick models. Eligible alternatives lost thei
 
 ### DeepSeek
 
-- **fast** — DeepSeek V4.1 Flash 1214 Max — 47,619 req/mo — index 1202.8 — #42
+- **fast** — DeepSeek V4.1 Flash 1214 Max — 47,619 req/mo — index 1153.6 — #30
 
 - **medium** — Empty — no eligible ranked model of this class for this vendor.
 
@@ -140,11 +140,11 @@ Same-vendor, same-tier, ranked, non-pick models. Eligible alternatives lost thei
 
 ### Kimi
 
-- **fast** — Kimi K3.2 Flash Max — 3,571 req/mo — index 1324.2 — #20
+- **fast** — Kimi K3.2 Flash Max — 3,571 req/mo — index 1224.2 — #20
 
-- **medium** — Kimi K3 Max — 333 req/mo — index 1199.3 — #47
+- **medium** — Kimi K3 Max — 333 req/mo — index 1099.3 — #47
 
-- **heavy** — Kimi K3.1 Pro Max — 2,000 req/mo — index 1255.8 — #29
+- **heavy** — Kimi K3.1 Pro Max — 2,000 req/mo — index 1155.8 — #29
 
 
 ### Meta
@@ -158,22 +158,22 @@ Same-vendor, same-tier, ranked, non-pick models. Eligible alternatives lost thei
 
 ### Qwen
 
-- **fast** — Qwen3.8 Flash — 15,228 req/mo — index 1155.6 — #60
+- **fast** — Qwen3.8 Flash — 15,228 req/mo — index 1055.6 — #60
 
-- **medium** — Qwen3.7 Plus — 10,714 req/mo — index 1062.5 — #74
+- **medium** — Qwen3.7 Plus — 10,714 req/mo — index 962.5 — #74
 
-- **heavy** — Qwen4 Max xHigh — 769 req/mo — index 1266.0 — #28
-  - Qwen3.8 Max — 577 req/mo — index 1200.0 — #46
+- **heavy** — Qwen4 Max xHigh — 769 req/mo — index 1166.0 — #28
+  - Qwen3.8 Max — 577 req/mo — index 1100.0 — #46
 
 
 ### GLM
 
-- **fast** — GLM-5.3-Flash — 30,000 req/mo — index 1169.3 — #57
+- **fast** — GLM-5.3-Flash — 30,000 req/mo — index 1069.3 — #57
 
 - **medium** — Empty — no eligible ranked model of this class for this vendor.
 
-- **heavy** — GLM-5.4 Max — 815 req/mo — index 1232.2 — #34
-  - GLM-5.3 Max — 10,870 req/mo — index 1201.7 — #45
+- **heavy** — GLM-5.4 Max — 815 req/mo — index 1132.2 — #34
+  - GLM-5.3 Max — 10,870 req/mo — index 1101.7 — #45
 
 
 ### Google
@@ -182,15 +182,15 @@ Same-vendor, same-tier, ranked, non-pick models. Eligible alternatives lost thei
 
 - **medium** — Empty — no eligible ranked model of this class for this vendor.
 
-- **heavy** — Gemini 4 Argon High — 250 req/mo — index 1326.1 — #19
+- **heavy** — Gemini 4 Argon High — 250 req/mo — index 1226.1 — #19
 
 
 ### MiniMax
 
-- **fast** — MiniMax M3.1 Flash — 9,524 req/mo — index 1145.0 — #64
+- **fast** — MiniMax M3.1 Flash — 9,524 req/mo — index 1045.0 — #64
 
-- **medium** — MiniMax M4 — 1,351 req/mo — index 1314.4 — #22
-  - MiniMax-M3 — 14,286 req/mo — index 1053.2 — #75
+- **medium** — MiniMax M4 — 1,351 req/mo — index 1214.4 — #22
+  - MiniMax-M3 — 14,286 req/mo — index 953.2 — #75
 
 - **heavy** — Empty — no eligible ranked model of this class for this vendor.
 
@@ -200,7 +200,7 @@ Same-vendor, same-tier, ranked, non-pick models. Eligible alternatives lost thei
 - **fast** — Empty — no eligible ranked model of this class for this vendor.
 
 - **medium** — Empty — no eligible ranked model of this class for this vendor.
-  - ∞ Grok 4.7 xHigh — limited_regions — index 1202.2 — #44
+  - ∞ Grok 4.7 xHigh — limited_regions — index 1102.2 — #44
 
 - **heavy** — Empty — no eligible ranked model of this class for this vendor.
 
@@ -227,7 +227,7 @@ Same-vendor, same-tier, ranked, non-pick models. Eligible alternatives lost thei
 
 - **fast** — Empty — no eligible ranked model of this class for this vendor.
 
-- **medium** — Step 5 — 1,181 req/mo — index 1147.0 — #63
+- **medium** — Step 5 — 1,181 req/mo — index 1047.0 — #63
 
 - **heavy** — Empty — no eligible ranked model of this class for this vendor.
 
@@ -245,7 +245,7 @@ Same-vendor, same-tier, ranked, non-pick models. Eligible alternatives lost thei
 
 - **fast** — Empty — no eligible ranked model of this class for this vendor.
 
-- **medium** — Hy4 — 5,535 req/mo — index 1246.3 — #32
+- **medium** — Hy4 — 5,535 req/mo — index 1146.3 — #32
 
 - **heavy** — Empty — no eligible ranked model of this class for this vendor.
 
@@ -261,11 +261,11 @@ Same-vendor, same-tier, ranked, non-pick models. Eligible alternatives lost thei
 
 ### Xiaomi
 
-- **fast** — MiMo-V2.6-Flash — 35,714 req/mo — index 1191.3 — #51
+- **fast** — MiMo-V2.6-Flash — 35,714 req/mo — index 1091.3 — #51
 
 - **medium** — Empty — no eligible ranked model of this class for this vendor.
 
-- **heavy** — MiMo-V2.6-Pro — 2,874 req/mo — index 1208.0 — #38
+- **heavy** — MiMo-V2.6-Pro — 2,874 req/mo — index 1108.0 — #38
 
 
 ## Unranked
@@ -293,61 +293,60 @@ Chat and decision models with no Agent Arena contender row — never eligible fo
 
 Ranked by arena.ai but absent from the opencode-go catalogue, so they have no capacity and can never fill a cell:
 
-- Claude Fable 5.2 (Max) — #1 — index 1547.6
-- GPT-6.3 Astra (Max) — #2 — index 1495.2
-- Claude Opus 5.5 (Max) — #3 — index 1488.0
-- Claude Opus 5.6 (High) — #4 — index 1467.5
-- Claude Sonnet 5.6 (Max) — #5 — index 1444.1
-- Gemini 4 Neon (xHigh) — #6 — index 1437.0
-- Gemini 4 Carbon (High) — #7 — index 1414.2
-- GPT-6.3 Astra (Medium) — #8 — index 1412.2
-- Claude Sonnet 5.5 (Max) — #9 — index 1390.7
-- Claude Opus 5.5 (High) — #10 — index 1387.7
-- Gemini Helium (xHigh) — #11 — index 1383.0
-- Gemini 4 Hydrogen (xHigh) — #12 — index 1364.8
-- GPT-6 Astra (Max) — #13 — index 1356.8
-- Claude Fable 5.1 (Max) — #14 — index 1353.4
-- GPT-6.2 Astra (Max) — #15 — index 1345.9
-- GPT-6.1 Terra (Max) — #16 — index 1335.9
-- GPT-6.1 Sol (Max) — #17 — index 1335.5
-- Claude Sonnet 5.5 (High) — #18 — index 1329.5
-- GPT-6.2 Sol (Max) — #21 — index 1322.3
-- GPT-6.1 Sol (Medium) — #23 — index 1303.2
-- Claude Opus 5 (Max) — #24 — index 1288.5
-- Claude Fable 5 (High) — #25 — index 1284.6
-- GPT-6 Sol (Max) — #26 — index 1276.4
-- GPT-6.1 Terra (Medium) — #27 — index 1266.3
-- DeepSeek-V4.1-Flash-20261214 (Max) — #30 — index 1253.6
-- Mistral 5 Flash (max) — #31 — index 1249.8
-- GPT-5.6 Sol (xHigh) — #33 — index 1245.3
-- Muse Wonder (Max) — #35 — index 1221.9
-- Hy4.1 Flash (High) — #39 — index 1206.0
-- Gemini 3.8 Flash (High) — #40 — index 1205.5
-- Muse Ember 1.0 (Max) — #41 — index 1202.9
-- Inkling 2 Small — #43 — index 1202.8
-- Claude Sonnet 5 (High) — #48 — index 1198.2
-- Muse Ember 1.1 (Max) — #49 — index 1192.3
-- Qwen4-35B-A3B — #52 — index 1190.4
-- Ergo — #53 — index 1185.6
-- Mistral 5 Nano (max) — #54 — index 1184.7
-- GLM-5.2 (Max) — #55 — index 1179.5
-- Grok 4.6 (xHigh) — #56 — index 1176.1
-- GPT-5.6 Terra (xHigh) — #58 — index 1165.8
-- Hy4 Flash — #59 — index 1157.4
-- Gemini 3.7 Flash (High) — #61 — index 1151.3
-- Qwen3.8-27B — #65 — index 1137.2
-- Mistral Large 4 — #66 — index 1125.0
-- Inkling 2 Mini — #68 — index 1108.7
-- Hy3 — #69 — index 1103.0
-- Gemini 3.1 Pro Preview — #70 — index 1094.0
-- Qwen3.7-Max — #72 — index 1066.8
-- Spark-X2.6 — #76 — index 1036.0
-- Mistral Medium 3.5 — #77 — index 1020.1
-- NVIDIA-Nemotron-3.5-Super-VL-120B-A12B (NVFP4) — #78 — index 980.7
-- Nemotron 3 Ultra — #79 — index 960.4
-- Solar Pro 4 — #80 — index 908.5
-- Inkling — #81 — index 895.4
-- Inkling-Small — #82 — index 888.9
+- Claude Fable 5.2 (Max) — #1 — index 1447.6
+- GPT-6.3 Astra (Max) — #2 — index 1395.2
+- Claude Opus 5.5 (Max) — #3 — index 1388.0
+- Claude Opus 5.6 (High) — #4 — index 1367.5
+- Claude Sonnet 5.6 (Max) — #5 — index 1344.1
+- Gemini 4 Neon (xHigh) — #6 — index 1337.0
+- Gemini 4 Carbon (High) — #7 — index 1314.2
+- GPT-6.3 Astra (Medium) — #8 — index 1312.2
+- Claude Sonnet 5.5 (Max) — #9 — index 1290.7
+- Claude Opus 5.5 (High) — #10 — index 1287.7
+- Gemini Helium (xHigh) — #11 — index 1283.0
+- Gemini 4 Hydrogen (xHigh) — #12 — index 1264.8
+- GPT-6 Astra (Max) — #13 — index 1256.8
+- Claude Fable 5.1 (Max) — #14 — index 1253.4
+- GPT-6.2 Astra (Max) — #15 — index 1245.9
+- GPT-6.1 Terra (Max) — #16 — index 1235.9
+- GPT-6.1 Sol (Max) — #17 — index 1235.5
+- Claude Sonnet 5.5 (High) — #18 — index 1229.5
+- GPT-6.2 Sol (Max) — #21 — index 1222.3
+- GPT-6.1 Sol (Medium) — #23 — index 1203.2
+- Claude Opus 5 (Max) — #24 — index 1188.5
+- Claude Fable 5 (High) — #25 — index 1184.6
+- GPT-6 Sol (Max) — #26 — index 1176.4
+- GPT-6.1 Terra (Medium) — #27 — index 1166.3
+- Mistral 5 Flash (max) — #31 — index 1149.8
+- GPT-5.6 Sol (xHigh) — #33 — index 1145.3
+- Muse Wonder (Max) — #35 — index 1121.9
+- Hy4.1 Flash (High) — #39 — index 1106.0
+- Gemini 3.8 Flash (High) — #40 — index 1105.5
+- Muse Ember 1.0 (Max) — #41 — index 1102.9
+- Inkling 2 Small — #43 — index 1102.8
+- Claude Sonnet 5 (High) — #48 — index 1098.2
+- Muse Ember 1.1 (Max) — #49 — index 1092.3
+- Qwen4-35B-A3B — #52 — index 1090.4
+- Ergo — #53 — index 1085.6
+- Mistral 5 Nano (max) — #54 — index 1084.7
+- GLM-5.2 (Max) — #55 — index 1079.5
+- Grok 4.6 (xHigh) — #56 — index 1076.1
+- GPT-5.6 Terra (xHigh) — #58 — index 1065.8
+- Hy4 Flash — #59 — index 1057.4
+- Gemini 3.7 Flash (High) — #61 — index 1051.3
+- Qwen3.8-27B — #65 — index 1037.2
+- Mistral Large 4 — #66 — index 1025.0
+- Inkling 2 Mini — #68 — index 1008.7
+- Hy3 — #69 — index 1003.0
+- Gemini 3.1 Pro Preview — #70 — index 994.0
+- Qwen3.7-Max — #72 — index 966.8
+- Spark-X2.6 — #76 — index 936.0
+- Mistral Medium 3.5 — #77 — index 920.1
+- NVIDIA-Nemotron-3.5-Super-VL-120B-A12B (NVFP4) — #78 — index 880.7
+- Nemotron 3 Ultra — #79 — index 860.4
+- Solar Pro 4 — #80 — index 808.5
+- Inkling — #81 — index 795.4
+- Inkling-Small — #82 — index 788.9
 
 ## Notes
 
@@ -376,15 +375,15 @@ Every matrix cell with its source: `heuristic` (best Agent Arena Index of the cl
 
 | Tier | Vendor | Source | Resolved id | Model | Preset tier | Capacity (go) | Arena board | Rank | Arena index |
 |---|---|---|---|---|---|---|---|---|---|
-| fast | Anthropic | heuristic | anthropic/claude-haiku-5-5 | Claude Haiku 5.5 | — | 10,000 | agentic | 37 | 1211.4 |
-| fast | OpenAI | heuristic | openai/gpt-6-luna | GPT-6 Luna | — | 10,000 | agentic | 50 | 1192.0 |
-| fast | DeepSeek | heuristic | deepseek/deepseek-v4.1-flash | DeepSeek V4.1 Flash 1214 | fast | 47,619 | agentic | 42 | 1202.8 |
-| fast | Kimi | heuristic | moonshotai/kimi-k3.2-flash | Kimi K3.2 Flash | heavy | 3,571 | agentic | 20 | 1324.2 |
+| fast | Anthropic | heuristic | anthropic/claude-haiku-5-5 | Claude Haiku 5.5 | — | 10,000 | agentic | 37 | 1111.4 |
+| fast | OpenAI | heuristic | openai/gpt-6-luna | GPT-6 Luna | — | 10,000 | agentic | 50 | 1092.0 |
+| fast | DeepSeek | heuristic | deepseek/deepseek-v4.1-flash | DeepSeek V4.1 Flash 1214 | fast | 47,619 | agentic | 30 | 1153.6 |
+| fast | Kimi | heuristic | moonshotai/kimi-k3.2-flash | Kimi K3.2 Flash | heavy | 3,571 | agentic | 20 | 1224.2 |
 | fast | Meta | empty | — | — | — | — | — | — | — |
-| fast | Qwen | heuristic | qwen/qwen3.8-flash | Qwen3.8 Flash | — | 15,228 | agentic | 60 | 1155.6 |
-| fast | GLM | heuristic | z-ai/glm-5.3-flash | GLM-5.3-Flash | — | 30,000 | agentic | 57 | 1169.3 |
+| fast | Qwen | heuristic | qwen/qwen3.8-flash | Qwen3.8 Flash | — | 15,228 | agentic | 60 | 1055.6 |
+| fast | GLM | heuristic | z-ai/glm-5.3-flash | GLM-5.3-Flash | — | 30,000 | agentic | 57 | 1069.3 |
 | fast | Google | empty | — | — | — | — | — | — | — |
-| fast | MiniMax | heuristic | minimax/minimax-m3.1-flash | MiniMax M3.1 Flash | — | 9,524 | agentic | 64 | 1145.0 |
+| fast | MiniMax | heuristic | minimax/minimax-m3.1-flash | MiniMax M3.1 Flash | — | 9,524 | agentic | 64 | 1045.0 |
 | fast | xAI | empty | — | — | — | — | — | — | — |
 | fast | Meituan | empty | — | — | — | — | — | — | — |
 | fast | Reflection | empty | — | — | — | — | — | — | — |
@@ -392,32 +391,32 @@ Every matrix cell with its source: `heuristic` (best Agent Arena Index of the cl
 | fast | Subquadratic | empty | — | — | — | — | — | — | — |
 | fast | Tencent | empty | — | — | — | — | — | — | — |
 | fast | TypeSafe | empty | — | — | — | — | — | — | — |
-| fast | Xiaomi | heuristic | xiaomi/mimo-v2.6-flash | MiMo-V2.6-Flash | — | 35,714 | agentic | 51 | 1191.3 |
+| fast | Xiaomi | heuristic | xiaomi/mimo-v2.6-flash | MiMo-V2.6-Flash | — | 35,714 | agentic | 51 | 1091.3 |
 | medium | Anthropic | empty | — | — | — | — | — | — | — |
 | medium | OpenAI | empty | — | — | — | — | — | — | — |
 | medium | DeepSeek | empty | — | — | — | — | — | — | — |
-| medium | Kimi | heuristic | moonshotai/kimi-k3 | Kimi K3 | — | 333 | agentic | 47 | 1199.3 |
+| medium | Kimi | heuristic | moonshotai/kimi-k3 | Kimi K3 | — | 333 | agentic | 47 | 1099.3 |
 | medium | Meta | empty | — | — | — | — | — | — | — |
-| medium | Qwen | heuristic | qwen/qwen3.7-plus | Qwen3.7 Plus | — | 10,714 | agentic | 74 | 1062.5 |
+| medium | Qwen | heuristic | qwen/qwen3.7-plus | Qwen3.7 Plus | — | 10,714 | agentic | 74 | 962.5 |
 | medium | GLM | empty | — | — | — | — | — | — | — |
 | medium | Google | empty | — | — | — | — | — | — | — |
-| medium | MiniMax | heuristic | minimax/minimax-m4 | MiniMax M4 | heavy | 1,351 | agentic | 22 | 1314.4 |
+| medium | MiniMax | heuristic | minimax/minimax-m4 | MiniMax M4 | heavy | 1,351 | agentic | 22 | 1214.4 |
 | medium | xAI | empty | — | — | — | — | — | — | — |
 | medium | Meituan | empty | — | — | — | — | — | — | — |
 | medium | Reflection | empty | — | — | — | — | — | — | — |
-| medium | StepFun | heuristic | stepfun/step-5 | Step 5 | — | 1,181 | agentic | 63 | 1147.0 |
+| medium | StepFun | heuristic | stepfun/step-5 | Step 5 | — | 1,181 | agentic | 63 | 1047.0 |
 | medium | Subquadratic | empty | — | — | — | — | — | — | — |
-| medium | Tencent | heuristic | tencent/hy4 | Hy4 | — | 5,535 | agentic | 32 | 1246.3 |
+| medium | Tencent | heuristic | tencent/hy4 | Hy4 | — | 5,535 | agentic | 32 | 1146.3 |
 | medium | TypeSafe | empty | — | — | — | — | — | — | — |
 | medium | Xiaomi | empty | — | — | — | — | — | — | — |
 | heavy | Anthropic | empty | — | — | — | — | — | — | — |
 | heavy | OpenAI | empty | — | — | — | — | — | — | — |
 | heavy | DeepSeek | empty | — | — | — | — | — | — | — |
-| heavy | Kimi | heuristic | moonshotai/kimi-k3.1-pro | Kimi K3.1 Pro | — | 2,000 | agentic | 29 | 1255.8 |
+| heavy | Kimi | heuristic | moonshotai/kimi-k3.1-pro | Kimi K3.1 Pro | — | 2,000 | agentic | 29 | 1155.8 |
 | heavy | Meta | empty | — | — | — | — | — | — | — |
-| heavy | Qwen | heuristic | qwen/qwen4-max | Qwen4 Max | — | 769 | agentic | 28 | 1266.0 |
-| heavy | GLM | heuristic | z-ai/glm-5.4 | GLM-5.4 | — | 815 | agentic | 34 | 1232.2 |
-| heavy | Google | heuristic | google/gemini-4-argon | Gemini 4 Argon | — | 250 | agentic | 19 | 1326.1 |
+| heavy | Qwen | heuristic | qwen/qwen4-max | Qwen4 Max | — | 769 | agentic | 28 | 1166.0 |
+| heavy | GLM | heuristic | z-ai/glm-5.4 | GLM-5.4 | — | 815 | agentic | 34 | 1132.2 |
+| heavy | Google | heuristic | google/gemini-4-argon | Gemini 4 Argon | — | 250 | agentic | 19 | 1226.1 |
 | heavy | MiniMax | empty | — | — | — | — | — | — | — |
 | heavy | xAI | empty | — | — | — | — | — | — | — |
 | heavy | Meituan | empty | — | — | — | — | — | — | — |
@@ -426,7 +425,7 @@ Every matrix cell with its source: `heuristic` (best Agent Arena Index of the cl
 | heavy | Subquadratic | empty | — | — | — | — | — | — | — |
 | heavy | Tencent | empty | — | — | — | — | — | — | — |
 | heavy | TypeSafe | empty | — | — | — | — | — | — | — |
-| heavy | Xiaomi | heuristic | xiaomi/mimo-v2.6-pro | MiMo-V2.6-Pro | — | 2,874 | agentic | 38 | 1208.0 |
+| heavy | Xiaomi | heuristic | xiaomi/mimo-v2.6-pro | MiMo-V2.6-Pro | — | 2,874 | agentic | 38 | 1108.0 |
 
 ## Overrides file
 

@@ -96,10 +96,11 @@ _Avoid_: Surge pricing, busy-hour factor
 
 **Agent Arena Index**:
 The ranking metric published by Arena's Agent leaderboard
-(`https://arena.ai/leaderboard/agent`). It is derived from per-contender `avgScore`
-as `index = 1100 + 1000 × avgScore`, and it is the skill's **only** ranking source:
-eligibility and the matrix pick both come from it. Higher is better; it is an index,
-not an Elo.
+(`https://arena.ai/leaderboard/agent`). Each contender carries a payload
+`indexScore` equal to `1000 + 1000 × avgScore` (that formula is the importer's
+fallback when `indexScore` is absent), and it is the skill's **only** ranking
+source: eligibility and the matrix pick both come from it. Higher is better; it
+is an index, not an Elo.
 _Avoid_: Elo, arena score, rating
 
 **Contender**:
@@ -193,7 +194,8 @@ _Avoid_: outdated, old data
 **Board date**:
 The snapshot day stamped on the Agent Arena page itself, stored as
 `snapshot_date` (`YYYY-MM-DD`). It drives staleness and the refresh guard: an older
-board is refused (`OLDER_BOARD`), an equal date is unchanged, and a page with no
+board is refused (`OLDER_BOARD`), an equal date is rewritten only when the rendered
+CSV differs (identical content is `unchanged`), and a page with no
 board date still imports but warns because the staleness check cannot age it.
 _Avoid_: fetch date, download date
 

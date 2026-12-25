@@ -19,14 +19,23 @@ Two machine-readable payloads are embedded in the page and both are used:
     place the full list appears in the DOM.
   * the Next.js RSC payload (`self.__next_f.push`) carrying `rank`,
     `contenderName`, `model`, `modelOrganization`, `avgScore.value`,
-    `sessions` and `rankSpread` per contender.
+    `sessions` and `rankSpread` per contender in the snapshot rows, plus the
+    ranking entries keyed by `contenderName` that carry `indexScore` (and
+    per-signal index scores nested under `signals`).
 
-The leaderboard plots an index, not an Elo. `avgScore` is the driver:
+The leaderboard plots an index, not an Elo. Each contender's own `indexScore`
+is the primary source. On the 2026-12-23 board (82 rows) every top-level
+`indexScore` equalled `1000 + 1000 * avgScore` (e.g. avgScore 0.44758... ->
+indexScore 1447.58 -> shown 1,448; avgScore 0.15363... -> 1153.63 -> shown
+1,154). When a row carries no `indexScore`, the same map is applied to
+`avgScore` as a fallback:
 
-    index = 1100 + 1000 * avgScore
+    index = 1000 + 1000 * avgScore
 
-verified against every rendered row of the 2026-12-04 board (avgScore 0.3341 ->
-1434.1 rendered as 1,435; avgScore -0.2784 -> 821.6 rendered as 821).
+rounded to 1 decimal. `indexScore` is read only from the contender's own row /
+entry so a missing field can never borrow the next row's (or a nested
+signal's) value. Earlier imports used base 1100, which left every stored index
++100 too high; this was corrected on 2026-12-25.
 
 Usage:
     python skills/provider-monitor/scripts/arena_import.py page.html [--out skills/provider-monitor/data/arena/arena_agentic.csv]
@@ -81,7 +90,7 @@ COLUMNS = [
     "snapshot_date",
 ]
 
-INDEX_BASE = 1100.0
+INDEX_BASE = 1000.0
 INDEX_SCALE = 1000.0
 
 # Effort is part of the contender's identity: arena.ai ranks `GPT-6 Luna (Max)`
@@ -119,7 +128,7 @@ class ImportResult:
 
 
 def index_from_avg_score(value: float) -> float:
-    """Map the board's `avgScore` onto the displayed Agent Arena Index."""
+    """Fallback map from `avgScore` to the index when `indexScore` is absent."""
     return round(INDEX_BASE + INDEX_SCALE * value, 1)
 
 
@@ -171,10 +180,59 @@ def parse_item_list(html: str) -> dict[str, dict]:
 # `json.dumps` defaults) carries spaces after the colons. Tolerate both.
 _SCORE_RE = re.compile(r'"avgScore"\s*:\s*\{\s*"value"\s*:\s*([-0-9.eE+]+)')
 _ROW_START_RE = re.compile(r'\{\s*"rank"\s*:\s*(\d+)')
+_INDEX_SCORE_RE = re.compile(r'"indexScore"\s*:\s*([-0-9.eE+]+)')
+# Ranking entries in the same RSC payload open with `contenderName` +
+# `modelKey` and carry the contender's top-level `indexScore` immediately
+# after (nested signal objects later in the entry carry their own indexScore).
+_ENTRY_SCORE_RE = re.compile(
+    r'\{\s*"contenderName"\s*:\s*"([^"]+)"\s*,\s*"modelKey"\s*:\s*"[^"]*"'
+    r'\s*,\s*"indexScore"\s*:\s*([-0-9.eE+]+)'
+)
+# Nested per-signal objects repeat the key name; stop the row-local search
+# before them so only the contender's own top-level indexScore is read.
+_NESTED_SCORE_MARKERS = ('"signals"', '"signalScores"')
+
+
+def _json_object_end(text: str, start: int, limit: int) -> int:
+    """Return the index just past the `{...}` object at `start`, capped at `limit`.
+
+    Used to bound a contender's row window to its own JSON object so a field
+    missing from that row can never be read from the next row or the following
+    payload block.
+    """
+    stop = min(len(text), limit)
+    depth = 0
+    in_string = False
+    escaped = False
+    pos = start
+    while pos < stop:
+        char = text[pos]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return pos + 1
+        pos += 1
+    return stop
 
 
 def parse_rsc_payload(html: str) -> dict[str, dict]:
-    """Read the RSC payload for avgScore / org / sessions per contender slug."""
+    """Read the RSC payload for avgScore / indexScore / org / sessions per slug.
+
+    `index_score` is the contender's explicit `indexScore` when the payload
+    carries it (row-local first, then the matching ranking entry), else None
+    so `build_rows` can fall back to the avgScore formula.
+    """
     unescaped = html.replace('\\"', '"')
     found: dict[str, dict] = {}
     cursor = 0
@@ -188,7 +246,14 @@ def parse_rsc_payload(html: str) -> dict[str, dict]:
             pass
         if start_match is None:
             continue
-        window = unescaped[start_match.start():match.end() + 1200]
+        # Bound the window to this row's own JSON object so a missing
+        # indexScore can never bleed into the following row or payload entry.
+        window_limit = match.end() + 1200
+        next_row = _ROW_START_RE.search(unescaped, match.end())
+        if next_row is not None:
+            window_limit = min(window_limit, next_row.start())
+        window_end = _json_object_end(unescaped, start_match.start(), window_limit)
+        window = unescaped[start_match.start():window_end]
         slug_match = re.search(r'"contenderName"\s*:\s*"([^"]+)"', window)
         if not slug_match:
             continue
@@ -198,12 +263,42 @@ def parse_rsc_payload(html: str) -> dict[str, dict]:
             continue
         sessions = re.search(r'"sessions"\s*:\s*(\d+)', window)
         org = re.search(r'"modelOrganization"\s*:\s*"([^"]*)"', window)
+        top_window = window
+        for marker in _NESTED_SCORE_MARKERS:
+            marker_pos = top_window.find(marker)
+            if marker_pos >= 0:
+                top_window = top_window[:marker_pos]
+        index_match = _INDEX_SCORE_RE.search(top_window)
+        index_score = None
+        if index_match:
+            try:
+                index_score = float(index_match.group(1))
+            except ValueError:
+                index_score = None
         found[slug_match.group(1)] = {
             "avg_score": score,
+            "index_score": index_score,
             "rank": int(start_match.group(1)),
             "sessions": int(sessions.group(1)) if sessions else 0,
             "org": org.group(1) if org else "",
         }
+    for match in _ENTRY_SCORE_RE.finditer(unescaped):
+        slug = match.group(1)
+        try:
+            index_score = float(match.group(2))
+        except ValueError:
+            continue
+        entry = found.get(slug)
+        if entry is None:
+            found[slug] = {
+                "avg_score": None,
+                "index_score": index_score,
+                "rank": 0,
+                "sessions": 0,
+                "org": "",
+            }
+        elif entry.get("index_score") is None:
+            entry["index_score"] = index_score
     return found
 
 
@@ -227,13 +322,20 @@ def build_rows(html: str) -> list[dict]:
             continue
         rank = entry.get("rank") or metric.get("rank") or 0
         avg = metric.get("avg_score")
+        index_score = metric.get("index_score")
+        if index_score is not None:
+            index = f"{round(index_score, 1):.1f}"
+        elif avg is not None:
+            index = f"{index_from_avg_score(avg):.1f}"
+        else:
+            index = ""
         rows.append(
             {
                 "catalogue_id": "",
                 "arena_name": arena_name,
                 "effort": effort_of(arena_name),
                 "rank": rank,
-                "index": "" if avg is None else f"{index_from_avg_score(avg):.1f}",
+                "index": index,
                 "sessions": metric.get("sessions", ""),
                 "contender": slug,
                 "snapshot_date": snapshot,
@@ -382,8 +484,16 @@ def refresh(out: Path | None = None, force: bool = False) -> ImportResult:
             )
         if board_date == existing_date:
             apply_catalogue_ids(rows, path)
+            # Same board date can still carry corrected content (e.g. the
+            # 2026-12-25 index-basis fix); compare rendered bytes exactly as
+            # import_artifact does and rewrite only when they differ.
+            if path.exists() and path.read_bytes() == _render_rows(rows):
+                return ImportResult(
+                    "unchanged", board_date, len(rows), _unresolved_count(rows), path
+                )
+            write_rows(rows, path)
             return ImportResult(
-                "unchanged", board_date, len(rows), _unresolved_count(rows), path
+                "imported", board_date, len(rows), _unresolved_count(rows), path
             )
     apply_catalogue_ids(rows, path)
     write_rows(rows, path)
@@ -808,7 +918,16 @@ def fetch_board_html(
                 "LAUNCH_FAILED", "browser did not return a DevTools session id"
             )
 
-        title_expression = "JSON.stringify({t: document.title, r: document.readyState})"
+        title_expression = (
+            "JSON.stringify({"
+            "t: document.title,"
+            "r: document.readyState,"
+            "p: (function(){"
+            "var h = (document.documentElement && document.documentElement.outerHTML) || '';"
+            "return h.indexOf('avgScore') >= 0 && h.indexOf('contenderName') >= 0;"
+            "})()"
+            "})"
+        )
         board_deadline = min(
             time.monotonic() + BOARD_WAIT_TIMEOUT, overall_deadline
         )
@@ -839,7 +958,10 @@ def fetch_board_html(
                     if isinstance(state, dict):
                         title = str(state.get("t") or "")
                         challenge = "Just a moment" in title
-                        if "Agent Arena Leaderboard" in title:
+                        if (
+                            "Agent Arena Leaderboard" in title
+                            and state.get("p") is True
+                        ):
                             ready = True
                             break
             except ArenaImportError as exc:

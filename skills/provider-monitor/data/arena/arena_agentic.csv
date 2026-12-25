@@ -1,83 +1,83 @@
 catalogue_id,arena_name,effort,rank,index,sessions,contender,snapshot_date
-anthropic/claude-fable-5.2,Claude Fable 5.2 (Max),Max,1,1547.6,15318,claude-fable-5.2-max-n8f7,2026-12-23
-,GPT-6.3 Astra (Max),Max,2,1495.2,9094,gpt-6.3-astra-max-uaqj,2026-12-23
-anthropic/claude-opus-5.5,Claude Opus 5.5 (Max),Max,3,1488.0,10108,claude-opus-5.5-max-5ba8,2026-12-23
-,Claude Opus 5.6 (High),High,4,1467.5,16590,claude-opus-5.6-high-qen5,2026-12-23
-,Claude Sonnet 5.6 (Max),Max,5,1444.1,12009,claude-sonnet-5.6-max-nu6n,2026-12-23
-google/gemini-4-neon,Gemini 4 Neon (xHigh),xHigh,6,1437.0,15677,gemini-4-neon-xhigh-m0ck,2026-12-23
-google/gemini-4-carbon,Gemini 4 Carbon (High),High,7,1414.2,61638,gemini-4-carbon-high-pzpi,2026-12-23
-,GPT-6.3 Astra (Medium),Medium,8,1412.2,5853,gpt-6.3-astra-medium-vw98,2026-12-23
-anthropic/claude-sonnet-5.5,Claude Sonnet 5.5 (Max),Max,9,1390.7,6108,claude-sonnet-5.5-max-xauo,2026-12-23
-anthropic/claude-opus-5.5,Claude Opus 5.5 (High),High,10,1387.7,21179,claude-opus-5.5-high-pg90,2026-12-23
-,Gemini Helium (xHigh),xHigh,11,1383.0,8022,gemini-helium-xhigh-u26j,2026-12-23
-google/gemini-4-hydrogen,Gemini 4 Hydrogen (xHigh),xHigh,12,1364.8,17736,gemini-4-hydrogen-xhigh-wwg2,2026-12-23
-openai/gpt-6-astra,GPT-6 Astra (Max),Max,13,1356.8,12194,gpt-6-astra-max-ubcg,2026-12-23
-anthropic/claude-fable-5.1,Claude Fable 5.1 (Max),Max,14,1353.4,11825,claude-fable-5.1-max-b7ya,2026-12-23
-openai/gpt-6.2-astra,GPT-6.2 Astra (Max),Max,15,1345.9,13060,gpt-6.2-astra-max-hwhs,2026-12-23
-openai/gpt-6.1-terra,GPT-6.1 Terra (Max),Max,16,1335.9,33903,gpt-6.1-terra-max-9oju,2026-12-23
-openai/gpt-6.1-sol,GPT-6.1 Sol (Max),Max,17,1335.5,28113,gpt-6.1-sol-max-xafu,2026-12-23
-anthropic/claude-sonnet-5.5,Claude Sonnet 5.5 (High),High,18,1329.5,9303,claude-sonnet-5.5-high-xmha,2026-12-23
-google/gemini-4-argon,Gemini 4 Argon (High),High,19,1326.1,40941,gemini-4-argon-high-fpb3,2026-12-23
-,Kimi K3.2 Flash (Max),Max,20,1324.2,6289,kimi-k3.2-flash-max-yywb,2026-12-23
-openai/gpt-6.2-sol,GPT-6.2 Sol (Max),Max,21,1322.3,11920,gpt-6.2-sol-max-i7fj,2026-12-23
-minimax/minimax-m4,MiniMax-M4,,22,1314.4,21263,minimax-m4-mzi8,2026-12-23
-openai/gpt-6.1-sol,GPT-6.1 Sol (Medium),Medium,23,1303.2,28607,gpt-6.1-sol-medium-9n7r,2026-12-23
-anthropic/claude-opus-5,Claude Opus 5 (Max),Max,24,1288.5,17996,claude-opus-5-max-xp3y,2026-12-23
-anthropic/claude-fable-5,Claude Fable 5 (High),High,25,1284.6,30319,claude-fable-5-high-wi1k,2026-12-23
-openai/gpt-6-sol,GPT-6 Sol (Max),Max,26,1276.4,11143,gpt-6-sol-max-vmn3,2026-12-23
-openai/gpt-6.1-terra,GPT-6.1 Terra (Medium),Medium,27,1266.3,102738,gpt-6.1-terra-medium-nr2b,2026-12-23
-qwen/qwen4-max,Qwen4-Max (xHigh),xHigh,28,1266.0,15504,qwen4-max-xhigh-lm5r,2026-12-23
-moonshotai/kimi-k3.1-pro,Kimi K3.1 Pro (Max),Max,29,1255.8,21713,kimi-k3.1-pro-max-0s1y,2026-12-23
-,DeepSeek-V4.1-Flash-20261214 (Max),Max,30,1253.6,16505,deepseek-v4.1-flash-20261214-max-tp2u,2026-12-23
-,Mistral 5 Flash (max),max,31,1249.8,9648,mistral-5-flash-max-gc9f,2026-12-23
-tencent/hy4,Hy4,,32,1246.3,38670,hy4-hebv,2026-12-23
-openai/gpt-5.6-sol,GPT-5.6 Sol (xHigh),xHigh,33,1245.3,28268,gpt-5.6-sol-xhigh-9574,2026-12-23
-z-ai/glm-5.4,GLM-5.4 (Max),Max,34,1232.2,9076,glm-5.4-max-19ae,2026-12-23
-meta/muse-wonder,Muse Wonder (Max),Max,35,1221.9,14372,muse-wonder-max-e8c3,2026-12-23
-meta/muse-spark-1.3,Muse Spark 1.3 (Max),Max,36,1214.8,60492,muse-spark-1.3-max-0tus,2026-12-23
-anthropic/claude-haiku-5.5,Claude Haiku 5.5 (High),High,37,1211.4,30563,claude-haiku-5.5-high-p4jh,2026-12-23
-xiaomi/mimo-v2.6-pro,MiMo-V2.6-Pro,,38,1208.0,81731,mimo-v2.6-pro-ej69,2026-12-23
-,Hy4.1 Flash (High),High,39,1206.0,2667,hy4.1-flash-high-pi5c,2026-12-23
-google/gemini-3.8-flash,Gemini 3.8 Flash (High),High,40,1205.5,36947,gemini-3.8-flash-high-raay,2026-12-23
-,Muse Ember 1.0 (Max),Max,41,1202.9,269858,muse-ember-1.0-max-uv1c,2026-12-23
-deepseek/deepseek-v4.1-flash,DeepSeek-V4.1-Flash-20261017 (Max),Max,42,1202.8,160687,deepseek-v4.1-flash-20261017-max-wzul,2026-12-23
-thinkingmachines/inkling-2-small,Inkling 2 Small,,43,1202.8,50562,inkling-2-small-6u86,2026-12-23
-x-ai/grok-4.7,Grok 4.7 (xHigh),xHigh,44,1202.2,13526,grok-4.7-xhigh-1n9n,2026-12-23
-z-ai/glm-5.3,GLM-5.3 (Max),Max,45,1201.7,62376,glm-5.3-max-bzyy,2026-12-23
-qwen/qwen3.8-max-0902,Qwen3.8-Max,,46,1200.0,59469,qwen3.8-max-ko5c,2026-12-23
-moonshotai/kimi-k3,Kimi K3 (Max),Max,47,1199.3,100320,kimi-k3-max-fh7u,2026-12-23
-anthropic/claude-sonnet-5,Claude Sonnet 5 (High),High,48,1198.2,23615,claude-sonnet-5-high-72pp,2026-12-23
-,Muse Ember 1.1 (Max),Max,49,1192.3,43830,muse-ember-1.1-max-bglv,2026-12-23
-openai/gpt-6-luna,GPT-6 Luna (Max),Max,50,1192.0,279349,gpt-6-luna-max-yjhb,2026-12-23
-xiaomi/mimo-v2.6-flash,MiMo-V2.6-Flash,,51,1191.3,165563,mimo-v2.6-flash-0fhw,2026-12-23
-qwen/qwen4-35b-a3b,Qwen4-35B-A3B,,52,1190.4,9345,qwen4-35b-a3b-i3mi,2026-12-23
-amazon/ergo-1.0,Ergo,,53,1185.6,16761,ergo-wjmq,2026-12-23
-,Mistral 5 Nano (max),max,54,1184.7,13234,mistral-5-nano-max-mtu7,2026-12-23
-z-ai/glm-5.2,GLM-5.2 (Max),Max,55,1179.5,53493,glm-5.2-max-u7t1,2026-12-23
-x-ai/grok-4.6,Grok 4.6 (xHigh),xHigh,56,1176.1,21001,grok-4.6-xhigh-bvym,2026-12-23
-z-ai/glm-5.3-flash,GLM-5.3-Flash,,57,1169.3,70882,glm-5.3-flash-ch7l,2026-12-23
-openai/gpt-5.6-terra,GPT-5.6 Terra (xHigh),xHigh,58,1165.8,32981,gpt-5.6-terra-xhigh-kxa4,2026-12-23
-,Hy4 Flash,,59,1157.4,13930,hy4-flash-prm8,2026-12-23
-qwen/qwen3.8-flash,Qwen3.8-Flash-Next,,60,1155.6,73525,qwen3.8-flash-next-hyqb,2026-12-23
-google/gemini-3.7-flash,Gemini 3.7 Flash (High),High,61,1151.3,43812,gemini-3.7-flash-high-m1ry,2026-12-23
-openai/gpt-6-luna,GPT-6 Luna (Medium),Medium,62,1149.5,266868,gpt-6-luna-medium-r7hw,2026-12-23
-stepfun/step-5,Step 5 Preview,,63,1147.0,12361,step-5-preview-cpge,2026-12-23
-minimax/minimax-m3.1-flash,MiniMax-M3.1-Flash,,64,1145.0,14224,minimax-m3.1-flash-vyg8,2026-12-23
-qwen/qwen3.8-27b,Qwen3.8-27B,,65,1137.2,43802,qwen3.8-27b-b2pp,2026-12-23
-mistralai/mistral-large-4-0,Mistral Large 4,,66,1125.0,7300,mistral-large-4-rfrl,2026-12-23
-openai/gpt-6-luna,GPT-6 Luna (Low),Low,67,1113.3,146985,gpt-6-luna-low-v76v,2026-12-23
-thinkingmachines/inkling-2-mini,Inkling 2 Mini,,68,1108.7,12894,inkling-2-mini-ez3a,2026-12-23
-tencent/hy3,Hy3,,69,1103.0,38957,hy3-ss4p,2026-12-23
-google/gemini-3.1-pro-preview,Gemini 3.1 Pro Preview,,70,1094.0,42204,gemini-3.1-pro-preview-bfui,2026-12-23
-meta/muse-spark-1.2,Muse Spark 1.2 (xHigh),xHigh,71,1083.9,39200,muse-spark-1.2-xhigh-xzt6,2026-12-23
-qwen/qwen3.7-max,Qwen3.7-Max,,72,1066.8,24539,qwen3.7-max-uwpl,2026-12-23
-reflection/beam-1.0-501b-a23b,Beam 1.0 501B A23B,,73,1065.0,9055,beam-1.0-501b-a23b-0lfm,2026-12-23
-qwen/qwen3.7-plus,Qwen3.7-Plus,,74,1062.5,14808,qwen3.7-plus-h2tp,2026-12-23
-minimax/minimax-m3,MiniMax-M3,,75,1053.2,25881,minimax-m3-bfj7,2026-12-23
-,Spark-X2.6,,76,1036.0,21243,spark-x2.6-kg7p,2026-12-23
-mistralai/mistral-medium-3-5,Mistral Medium 3.5,,77,1020.1,9270,mistral-medium-3.5-ri1x,2026-12-23
-nvidia/nemotron-3.5-super-vl,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B (NVFP4),,78,980.7,52734,nvidia-nemotron-3.5-super-vl-120b-a12b-nvfp4-g60z,2026-12-23
-nvidia/nemotron-3-ultra-550b-a55b,Nemotron 3 Ultra,,79,960.4,5213,nemotron-3-ultra-9xyg,2026-12-23
-upstage/solar-pro4,Solar Pro 4,,80,908.5,8525,solar-pro-4-10ve,2026-12-23
-thinkingmachines/inkling,Inkling,,81,895.4,22739,inkling-ka5t,2026-12-23
-thinkingmachines/inkling-small,Inkling-Small,,82,888.9,10137,inkling-small-p0sn,2026-12-23
+anthropic/claude-fable-5.2,Claude Fable 5.2 (Max),Max,1,1447.6,15318,claude-fable-5.2-max-n8f7,2026-12-23
+,GPT-6.3 Astra (Max),Max,2,1395.2,9094,gpt-6.3-astra-max-uaqj,2026-12-23
+anthropic/claude-opus-5.5,Claude Opus 5.5 (Max),Max,3,1388.0,10108,claude-opus-5.5-max-5ba8,2026-12-23
+,Claude Opus 5.6 (High),High,4,1367.5,16590,claude-opus-5.6-high-qen5,2026-12-23
+,Claude Sonnet 5.6 (Max),Max,5,1344.1,12009,claude-sonnet-5.6-max-nu6n,2026-12-23
+google/gemini-4-neon,Gemini 4 Neon (xHigh),xHigh,6,1337.0,15677,gemini-4-neon-xhigh-m0ck,2026-12-23
+google/gemini-4-carbon,Gemini 4 Carbon (High),High,7,1314.2,61638,gemini-4-carbon-high-pzpi,2026-12-23
+,GPT-6.3 Astra (Medium),Medium,8,1312.2,5853,gpt-6.3-astra-medium-vw98,2026-12-23
+anthropic/claude-sonnet-5.5,Claude Sonnet 5.5 (Max),Max,9,1290.7,6108,claude-sonnet-5.5-max-xauo,2026-12-23
+anthropic/claude-opus-5.5,Claude Opus 5.5 (High),High,10,1287.7,21179,claude-opus-5.5-high-pg90,2026-12-23
+,Gemini Helium (xHigh),xHigh,11,1283.0,8022,gemini-helium-xhigh-u26j,2026-12-23
+google/gemini-4-hydrogen,Gemini 4 Hydrogen (xHigh),xHigh,12,1264.8,17736,gemini-4-hydrogen-xhigh-wwg2,2026-12-23
+openai/gpt-6-astra,GPT-6 Astra (Max),Max,13,1256.8,12194,gpt-6-astra-max-ubcg,2026-12-23
+anthropic/claude-fable-5.1,Claude Fable 5.1 (Max),Max,14,1253.4,11825,claude-fable-5.1-max-b7ya,2026-12-23
+openai/gpt-6.2-astra,GPT-6.2 Astra (Max),Max,15,1245.9,13060,gpt-6.2-astra-max-hwhs,2026-12-23
+openai/gpt-6.1-terra,GPT-6.1 Terra (Max),Max,16,1235.9,33903,gpt-6.1-terra-max-9oju,2026-12-23
+openai/gpt-6.1-sol,GPT-6.1 Sol (Max),Max,17,1235.5,28113,gpt-6.1-sol-max-xafu,2026-12-23
+anthropic/claude-sonnet-5.5,Claude Sonnet 5.5 (High),High,18,1229.5,9303,claude-sonnet-5.5-high-xmha,2026-12-23
+google/gemini-4-argon,Gemini 4 Argon (High),High,19,1226.1,40941,gemini-4-argon-high-fpb3,2026-12-23
+,Kimi K3.2 Flash (Max),Max,20,1224.2,6289,kimi-k3.2-flash-max-yywb,2026-12-23
+openai/gpt-6.2-sol,GPT-6.2 Sol (Max),Max,21,1222.3,11920,gpt-6.2-sol-max-i7fj,2026-12-23
+minimax/minimax-m4,MiniMax-M4,,22,1214.4,21263,minimax-m4-mzi8,2026-12-23
+openai/gpt-6.1-sol,GPT-6.1 Sol (Medium),Medium,23,1203.2,28607,gpt-6.1-sol-medium-9n7r,2026-12-23
+anthropic/claude-opus-5,Claude Opus 5 (Max),Max,24,1188.5,17996,claude-opus-5-max-xp3y,2026-12-23
+anthropic/claude-fable-5,Claude Fable 5 (High),High,25,1184.6,30319,claude-fable-5-high-wi1k,2026-12-23
+openai/gpt-6-sol,GPT-6 Sol (Max),Max,26,1176.4,11143,gpt-6-sol-max-vmn3,2026-12-23
+openai/gpt-6.1-terra,GPT-6.1 Terra (Medium),Medium,27,1166.3,102738,gpt-6.1-terra-medium-nr2b,2026-12-23
+qwen/qwen4-max,Qwen4-Max (xHigh),xHigh,28,1166.0,15504,qwen4-max-xhigh-lm5r,2026-12-23
+moonshotai/kimi-k3.1-pro,Kimi K3.1 Pro (Max),Max,29,1155.8,21713,kimi-k3.1-pro-max-0s1y,2026-12-23
+,DeepSeek-V4.1-Flash-20261214 (Max),Max,30,1153.6,16505,deepseek-v4.1-flash-20261214-max-tp2u,2026-12-23
+,Mistral 5 Flash (max),max,31,1149.8,9648,mistral-5-flash-max-gc9f,2026-12-23
+tencent/hy4,Hy4,,32,1146.3,38670,hy4-hebv,2026-12-23
+openai/gpt-5.6-sol,GPT-5.6 Sol (xHigh),xHigh,33,1145.3,28268,gpt-5.6-sol-xhigh-9574,2026-12-23
+z-ai/glm-5.4,GLM-5.4 (Max),Max,34,1132.2,9076,glm-5.4-max-19ae,2026-12-23
+meta/muse-wonder,Muse Wonder (Max),Max,35,1121.9,14372,muse-wonder-max-e8c3,2026-12-23
+meta/muse-spark-1.3,Muse Spark 1.3 (Max),Max,36,1114.8,60492,muse-spark-1.3-max-0tus,2026-12-23
+anthropic/claude-haiku-5.5,Claude Haiku 5.5 (High),High,37,1111.4,30563,claude-haiku-5.5-high-p4jh,2026-12-23
+xiaomi/mimo-v2.6-pro,MiMo-V2.6-Pro,,38,1108.0,81731,mimo-v2.6-pro-ej69,2026-12-23
+,Hy4.1 Flash (High),High,39,1106.0,2667,hy4.1-flash-high-pi5c,2026-12-23
+google/gemini-3.8-flash,Gemini 3.8 Flash (High),High,40,1105.5,36947,gemini-3.8-flash-high-raay,2026-12-23
+,Muse Ember 1.0 (Max),Max,41,1102.9,269858,muse-ember-1.0-max-uv1c,2026-12-23
+deepseek/deepseek-v4.1-flash,DeepSeek-V4.1-Flash-20261017 (Max),Max,42,1102.8,160687,deepseek-v4.1-flash-20261017-max-wzul,2026-12-23
+thinkingmachines/inkling-2-small,Inkling 2 Small,,43,1102.8,50562,inkling-2-small-6u86,2026-12-23
+x-ai/grok-4.7,Grok 4.7 (xHigh),xHigh,44,1102.2,13526,grok-4.7-xhigh-1n9n,2026-12-23
+z-ai/glm-5.3,GLM-5.3 (Max),Max,45,1101.7,62376,glm-5.3-max-bzyy,2026-12-23
+qwen/qwen3.8-max-0902,Qwen3.8-Max,,46,1100.0,59469,qwen3.8-max-ko5c,2026-12-23
+moonshotai/kimi-k3,Kimi K3 (Max),Max,47,1099.3,100320,kimi-k3-max-fh7u,2026-12-23
+anthropic/claude-sonnet-5,Claude Sonnet 5 (High),High,48,1098.2,23615,claude-sonnet-5-high-72pp,2026-12-23
+,Muse Ember 1.1 (Max),Max,49,1092.3,43830,muse-ember-1.1-max-bglv,2026-12-23
+openai/gpt-6-luna,GPT-6 Luna (Max),Max,50,1092.0,279349,gpt-6-luna-max-yjhb,2026-12-23
+xiaomi/mimo-v2.6-flash,MiMo-V2.6-Flash,,51,1091.3,165563,mimo-v2.6-flash-0fhw,2026-12-23
+qwen/qwen4-35b-a3b,Qwen4-35B-A3B,,52,1090.4,9345,qwen4-35b-a3b-i3mi,2026-12-23
+amazon/ergo-1.0,Ergo,,53,1085.6,16761,ergo-wjmq,2026-12-23
+,Mistral 5 Nano (max),max,54,1084.7,13234,mistral-5-nano-max-mtu7,2026-12-23
+z-ai/glm-5.2,GLM-5.2 (Max),Max,55,1079.5,53493,glm-5.2-max-u7t1,2026-12-23
+x-ai/grok-4.6,Grok 4.6 (xHigh),xHigh,56,1076.1,21001,grok-4.6-xhigh-bvym,2026-12-23
+z-ai/glm-5.3-flash,GLM-5.3-Flash,,57,1069.3,70882,glm-5.3-flash-ch7l,2026-12-23
+openai/gpt-5.6-terra,GPT-5.6 Terra (xHigh),xHigh,58,1065.8,32981,gpt-5.6-terra-xhigh-kxa4,2026-12-23
+,Hy4 Flash,,59,1057.4,13930,hy4-flash-prm8,2026-12-23
+qwen/qwen3.8-flash,Qwen3.8-Flash-Next,,60,1055.6,73525,qwen3.8-flash-next-hyqb,2026-12-23
+google/gemini-3.7-flash,Gemini 3.7 Flash (High),High,61,1051.3,43812,gemini-3.7-flash-high-m1ry,2026-12-23
+openai/gpt-6-luna,GPT-6 Luna (Medium),Medium,62,1049.5,266868,gpt-6-luna-medium-r7hw,2026-12-23
+stepfun/step-5,Step 5 Preview,,63,1047.0,12361,step-5-preview-cpge,2026-12-23
+minimax/minimax-m3.1-flash,MiniMax-M3.1-Flash,,64,1045.0,14224,minimax-m3.1-flash-vyg8,2026-12-23
+qwen/qwen3.8-27b,Qwen3.8-27B,,65,1037.2,43802,qwen3.8-27b-b2pp,2026-12-23
+mistralai/mistral-large-4-0,Mistral Large 4,,66,1025.0,7300,mistral-large-4-rfrl,2026-12-23
+openai/gpt-6-luna,GPT-6 Luna (Low),Low,67,1013.3,146985,gpt-6-luna-low-v76v,2026-12-23
+thinkingmachines/inkling-2-mini,Inkling 2 Mini,,68,1008.7,12894,inkling-2-mini-ez3a,2026-12-23
+tencent/hy3,Hy3,,69,1003.0,38957,hy3-ss4p,2026-12-23
+google/gemini-3.1-pro-preview,Gemini 3.1 Pro Preview,,70,994.0,42204,gemini-3.1-pro-preview-bfui,2026-12-23
+meta/muse-spark-1.2,Muse Spark 1.2 (xHigh),xHigh,71,983.9,39200,muse-spark-1.2-xhigh-xzt6,2026-12-23
+qwen/qwen3.7-max,Qwen3.7-Max,,72,966.8,24539,qwen3.7-max-uwpl,2026-12-23
+reflection/beam-1.0-501b-a23b,Beam 1.0 501B A23B,,73,965.0,9055,beam-1.0-501b-a23b-0lfm,2026-12-23
+qwen/qwen3.7-plus,Qwen3.7-Plus,,74,962.5,14808,qwen3.7-plus-h2tp,2026-12-23
+minimax/minimax-m3,MiniMax-M3,,75,953.2,25881,minimax-m3-bfj7,2026-12-23
+,Spark-X2.6,,76,936.0,21243,spark-x2.6-kg7p,2026-12-23
+mistralai/mistral-medium-3-5,Mistral Medium 3.5,,77,920.1,9270,mistral-medium-3.5-ri1x,2026-12-23
+nvidia/nemotron-3.5-super-vl,NVIDIA-Nemotron-3.5-Super-VL-120B-A12B (NVFP4),,78,880.7,52734,nvidia-nemotron-3.5-super-vl-120b-a12b-nvfp4-g60z,2026-12-23
+nvidia/nemotron-3-ultra-550b-a55b,Nemotron 3 Ultra,,79,860.4,5213,nemotron-3-ultra-9xyg,2026-12-23
+upstage/solar-pro4,Solar Pro 4,,80,808.5,8525,solar-pro-4-10ve,2026-12-23
+thinkingmachines/inkling,Inkling,,81,795.4,22739,inkling-ka5t,2026-12-23
+thinkingmachines/inkling-small,Inkling-Small,,82,788.9,10137,inkling-small-p0sn,2026-12-23

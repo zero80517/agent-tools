@@ -69,8 +69,10 @@ every pack). `report` and `chart` never run it; they read the CSV offline.
   (`--json`, extracted payload); calls `import_artifact(html, out=None) ->
   ImportResult` with no browser and no network.
 - Parses the ld+json `ItemList` (roster: position + name + slug) and the
-  Next.js RSC payload (`avgScore`, `sessions`, org, rank), then derives
-  `index = 1100 + 1000 * avgScore`.
+  Next.js RSC payload (`avgScore`, `indexScore`, `sessions`, org, rank).
+  `index` is the contender's own top-level `indexScore`, bounded to that row or
+  ranking entry (nested signal scores and following rows are never read); when
+  a row has no `indexScore`, it falls back to `1000 + 1000 * avgScore`.
 - Writes deterministic columns: `catalogue_id, arena_name, effort, rank, index,
   sessions, contender, snapshot_date`, sorted by rank then contender.
 - Carries an existing `catalogue_id` forward by contender slug — the name →
@@ -82,9 +84,10 @@ every pack). `report` and `chart` never run it; they read the CSV offline.
   `.bak` is kept (the CSV is regenerated data, not hand-edited state).
 - **Guards**: a dated board older than the existing CSV's snapshot date fails
   with `OLDER_BOARD` (offline import has no override; `refresh --force` skips
-  the date guard). An equal date is `unchanged` with no write on `refresh`; an
-  offline artifact with the same date is allowed, and reports `unchanged` when
-  its rendered bytes are identical. An undated artifact still imports but
+  the date guard). An equal date compares the rendered CSV bytes exactly as
+  offline import does: identical content is `unchanged` with no write, changed
+  content is rewritten and reported `imported` on both `refresh` and offline
+  import. An undated artifact still imports but
   prints `warning: no board date found; the staleness check cannot age this
   snapshot` to stderr.
 - `ImportResult(status, board_date, rows, unresolved, out)` — `status` is
@@ -356,7 +359,8 @@ Arena data comes from `load_agentic()`, which reads the **shared**
 `providers/<id>/data/arena_aliases.csv`:
 
 - The Board is `https://arena.ai/leaderboard/agent`; the CSV metric is `index`
-  (`1100 + 1000 * avgScore`, roughly 821–1435) — **not** a rating. Ordering is
+  (the payload's `indexScore`; fallback `1000 + 1000 * avgScore`, roughly
+  789–1448) — **not** a rating. Ordering is
   rank-first; there is no second board and no fallback scale.
 - `arena_aliases.csv` (`arena_name, catalogue_id`) renames rows where the catalogue id
   differs from Arena's name; `Qwen3.8-Flash-Next` is treated as `Qwen3.8 Flash`. **The

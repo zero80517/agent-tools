@@ -449,6 +449,13 @@ class FindBrowserTests(unittest.TestCase):
         self.assertEqual(ctx.exception.code, "BROWSER_NOT_FOUND")
 
 
+DEFAULT_BOARD_HTML = (
+    "<html><head><title>Agent Arena Leaderboard</title></head>"
+    "<body><script>self.__next_f.push([1,\"avgScore contenderName\"])</script>"
+    "ok</body></html>"
+)
+
+
 class FetchBoardTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -479,9 +486,17 @@ class FetchBoardTests(unittest.TestCase):
                         self.ws_connect_mock = connect
                         yield sock
 
-    def make_responder(self, html="<html>ok</html>", titles=None):
+    def make_responder(self, html=None, titles=None, snapshots=None):
+        snapshots = list(snapshots or [])
+        if html is None:
+            html = snapshots[-1] if snapshots else DEFAULT_BOARD_HTML
         titles = list(titles or ["Agent Arena Leaderboard: AI Agent Rankings & Benchmarks"])
-        state = {"title_calls": 0}
+        state = {"title_calls": 0, "expressions": []}
+
+        def current_html(index):
+            if snapshots:
+                return snapshots[min(index, len(snapshots) - 1)]
+            return html
 
         def responder(req):
             method = req.get("method")
@@ -494,18 +509,33 @@ class FetchBoardTests(unittest.TestCase):
                 return result_frame(req, {"success": True})
             if method == "Runtime.evaluate":
                 expression = params.get("expression", "")
+                state["expressions"].append(expression)
                 if expression == "document.documentElement.outerHTML":
-                    return result_frame(req, {"result": {"type": "string", "value": html}})
+                    page = current_html(max(state["title_calls"] - 1, 0))
+                    return result_frame(req, {"result": {"type": "string", "value": page}})
                 index = min(state["title_calls"], len(titles) - 1)
+                poll_html = current_html(state["title_calls"])
+                payload_ready = (
+                    "avgScore" in poll_html and "contenderName" in poll_html
+                )
                 state["title_calls"] += 1
-                value = json.dumps({"t": titles[index], "r": "complete"})
+                value = json.dumps(
+                    {
+                        "t": titles[index],
+                        "r": "complete",
+                        "p": payload_ready,
+                    }
+                )
                 return result_frame(req, {"result": {"type": "string", "value": value}})
             return result_frame(req, {})
 
         return responder, state
 
     def test_fetch_sequence_returns_outer_html_and_cleans_up(self):
-        html = "<html><head><title>Agent Arena Leaderboard</title></head><body>ok</body></html>"
+        html = (
+            "<html><head><title>Agent Arena Leaderboard</title></head>"
+            "<body>avgScore contenderName ok</body></html>"
+        )
         responder, _state = self.make_responder(html=html)
         with self.browser(responder):
             result = ai.fetch_board_html(timeout=5.0)
@@ -573,7 +603,7 @@ class FetchBoardTests(unittest.TestCase):
         self.assertEqual(self.popen_calls[0][0], r"C:\custom\brave.exe")
 
     def test_fetch_polls_while_challenge_title_then_succeeds(self):
-        html = "<html>board</html>"
+        html = "<html><body>avgScore contenderName board</body></html>"
         responder, state = self.make_responder(
             html=html,
             titles=["Just a moment...", "Just a moment...", "Agent Arena Leaderboard"],
@@ -583,6 +613,42 @@ class FetchBoardTests(unittest.TestCase):
                 result = ai.fetch_board_html(timeout=5.0)
         self.assertEqual(result, html)
         self.assertEqual(state["title_calls"], 3)
+        self.assertEqual(self.proc.terminated, 1)
+        self.assertFalse(self.profiles[0].exists())
+
+    def test_fetch_title_without_payload_markers_times_out(self):
+        html = "<html><head><title>Agent Arena Leaderboard</title></head><body>loading</body></html>"
+        responder, state = self.make_responder(html=html)
+        with self.browser(responder):
+            with mock.patch.object(ai, "BOARD_POLL_INTERVAL", 0.01):
+                with self.assertRaises(ai.ArenaImportError) as ctx:
+                    ai.fetch_board_html(timeout=0.15)
+        self.assertEqual(ctx.exception.code, "BROWSER_TIMEOUT")
+        self.assertGreaterEqual(state["title_calls"], 1)
+        self.assertNotIn("document.documentElement.outerHTML", state["expressions"])
+        self.assertEqual(self.proc.terminated, 1)
+        self.assertFalse(self.profiles[0].exists())
+        self.assertTrue(self.sock.closed)
+
+    def test_fetch_waits_for_payload_markers_after_board_title(self):
+        early_html = (
+            "<html><head><title>Agent Arena Leaderboard</title></head>"
+            "<body>loading</body></html>"
+        )
+        late_html = (
+            "<html><head><title>Agent Arena Leaderboard</title></head>"
+            "<body><script>self.__next_f.push([1,\"avgScore contenderName\"])"
+            "</script>ready</body></html>"
+        )
+        responder, state = self.make_responder(snapshots=[early_html, late_html])
+        with self.browser(responder):
+            with mock.patch.object(ai, "BOARD_POLL_INTERVAL", 0.0):
+                result = ai.fetch_board_html(timeout=5.0)
+        self.assertEqual(result, late_html)
+        self.assertEqual(state["title_calls"], 2)
+        self.assertEqual(
+            state["expressions"][-1], "document.documentElement.outerHTML"
+        )
         self.assertEqual(self.proc.terminated, 1)
         self.assertFalse(self.profiles[0].exists())
 
@@ -610,7 +676,9 @@ class FetchBoardTests(unittest.TestCase):
         self.assertFalse(self.profiles[0].exists())
 
     def test_fetch_too_large_raises_and_cleans_up(self):
-        responder, _state = self.make_responder(html="x" * 100)
+        responder, _state = self.make_responder(
+            html="<html>avgScore contenderName" + "x" * 100 + "</html>"
+        )
         with self.browser(responder):
             with mock.patch.object(ai, "MAX_HTML_BYTES", 64):
                 with self.assertRaises(ai.ArenaImportError) as ctx:
@@ -622,7 +690,7 @@ class FetchBoardTests(unittest.TestCase):
 
     def test_fetch_dumps_html_when_arena_keep_html_is_set(self):
         keep = self.dir / "kept.html"
-        responder, _state = self.make_responder(html="<html>kept</html>")
+        responder, _state = self.make_responder(html="<html>avgScore contenderName kept</html>")
         with self.browser(responder):
             with mock.patch.dict(os.environ, {"ARENA_KEEP_HTML": str(keep)}, clear=False):
                 result = ai.fetch_board_html(timeout=5.0)

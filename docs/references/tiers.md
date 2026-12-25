@@ -57,8 +57,9 @@ Meta, Qwen, GLM, Google, MiniMax, xAI`. The `vendor:` keys in `tiers.yml` are th
 
 `data/arena_agentic.csv` is the frozen snapshot of the agentic board
 (`https://arena.ai/leaderboard/agent`) — the **single source of truth** for eligibility
-and ordering. Its metric is `index`, roughly **821–1435**, derived by the importer as
-`index = 1100 + 1000 * avgScore`. It is an index, not a rating.
+and ordering. Its metric is `index`, roughly **789–1448**, taken from each
+contender's RSC `indexScore` and derived by the importer as
+`1000 + 1000 * avgScore` when `indexScore` is absent. It is an index, not a rating.
 
 Columns: `catalogue_id, arena_name, effort, rank, index, sessions, contender,
 snapshot_date`. `snapshot_date` drives the staleness check: when it is older than

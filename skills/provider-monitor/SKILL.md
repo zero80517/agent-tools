@@ -82,8 +82,9 @@ python skills/provider-monitor/scripts/preview_server.py            # live previ
 - `arena_import.py refresh [--out PATH] [--force]` — fetch the live board in
   a visible system browser (~10–20 s, CDP on loopback), parse, guard and
   atomically rewrite the shared Arena CSV; `--force` bypasses the older-board
-  guard. Offline `<page.html | payload.json --json>` import is unchanged;
-  exit 0/1/2.
+  guard, and an equal-date refresh rewrites only when the rendered CSV changed
+  (identical content is `unchanged`). Offline `<page.html | payload.json --json>`
+  import is unchanged; exit 0/1/2.
 - `preview_server.py` — loopback-only live preview; `POST /refresh
   {"provider": "<id>"}` switches to that pack and re-renders it in memory.
   The header shows the Arena snapshot status (date, contenders, age, stale
@@ -100,7 +101,8 @@ python skills/provider-monitor/scripts/preview_server.py            # live previ
   `medium`). **Both packs classify through this one file**; tuning it is a
   human decision, made at a pack review, never a build step.
 - `data/arena/arena_agentic.csv` — the shared **Agent Arena Index** snapshot
-  (`index = 1100 + 1000 × avgScore`), leaderboard-global. Each pack joins it
+  (each row's `indexScore` from the payload, or `1000 + 1000 × avgScore` when
+  absent), leaderboard-global. Each pack joins it
   through its own `providers/<id>/data/arena_aliases.csv`
   (`arena_name → catalogue id`). The CSV's own `catalogue_id` column is
   **routerai-owned**; the row-fallback exists only for routerai

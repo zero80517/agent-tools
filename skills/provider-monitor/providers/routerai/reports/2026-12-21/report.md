@@ -5,7 +5,7 @@
 - Rates: RUB per 1M tokens (currency per RouterAI docs, no FX conversion)
 - Cost ceiling (preset pools, per tier): fast 500.00, medium 500.00, heavy 1000.00 ₽ per 1M tokens, sum of prompt + completion
 - Matrix ceiling (per tier): fast 500.00, medium 500.00, heavy 1000.00 ₽ per 1M tokens
-- Ranking source: https://arena.ai/leaderboard/agent — Agent Arena Index (snapshot 2026-12-04)
+- Ranking source: https://arena.ai/leaderboard/agent — Agent Arena Index (snapshot 2026-12-23)
 - Source of truth:
   - routerai.ru/llms-full.txt ~7655: list_models gives ₽ per 1M tokens; get_model / list_model_endpoints give ₽ per pricing_units unit
   - routerai.ru/llms-full.txt ~841: pricing = ₽ for this provider
@@ -41,9 +41,9 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 | Tier | Anthropic | OpenAI | DeepSeek | Kimi | Meta | Qwen | GLM | Google | MiniMax | xAI |
 |---|---|---|---|---|---|---|---|---|---|---|
-| fast | Claude Haiku 5.5 (65.09, #34) | GPT-6 Luna (65.09, #38) | DeepSeek V4.1 Flash (53.15, #35) | — | Muse Ember (65.09, #40) | Qwen3.8 Flash (67.26, #59) | GLM 5.3 Flash (34.32, #55) | Gemini 3.8 Flash (488.16, #28) | MiniMax M3.1 Flash (74.04, #56) | — |
-| medium | — | — | — | — | — | Qwen4 35B A3B (25.51, #46) | — | — | MiniMax M4 (423.07, #17) | — |
-| heavy | — | — | DeepSeek V4 Pro 0813 (387.27, #49) | Kimi K3.1 Pro (878.68, #25) | — | Qwen4 Max (618.33, #22) | GLM 5.4 (629.18, #27) | Gemini 4 Hydrogen (976.32, #9) | — | — |
+| fast | Claude Haiku 5.5 (65.09, #37) | GPT-6 Luna (65.09, #50) | DeepSeek V4.1 Flash (53.15, #30) | — | — | Qwen3.8 Flash (67.26, #60) | GLM 5.3 Flash (34.32, #57) | Gemini 3.8 Flash (488.16, #40) | MiniMax M3.1 Flash (74.04, #64) | — |
+| medium | — | — | — | — | — | Qwen4 35B A3B (25.51, #52) | — | — | MiniMax M4 (423.07, #22) | — |
+| heavy | — | — | — | Kimi K3.1 Pro (878.68, #29) | — | Qwen4 Max (618.33, #28) | GLM 5.4 (629.18, #34) | Gemini 4 Hydrogen (976.32, #12) | — | — |
 
 > Each cell is `model (sum, #rank)`. Sum is rounded once from the raw per-token prices. Full picks, Agent Arena Index and priced alternatives are under `## Alternatives`.
 
@@ -51,7 +51,7 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 ### Anthropic
 
-- **fast** — Claude Haiku 5.5 High — 65.09 ₽ — index 1101.8 — #34
+- **fast** — Claude Haiku 5.5 High — 65.09 ₽ — index 1111.4 — #37
 
 - **medium** — Empty — cheapest over budget: Claude Sonnet 5 1301.75 ₽
 
@@ -60,10 +60,9 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 ### OpenAI
 
-- **fast** — GPT-6 Luna Max — 65.09 ₽ — index 1098.8 — #38
-  - GPT-6 Luna Medium — 65.09 ₽ — index 1060.5 — #52
-  - GPT-5.6 Luna xHigh — 151.87 ₽ — index 1048.8 — #54
-  - GPT-6 Luna Low — 65.09 ₽ — index 1015.1 — #61
+- **fast** — GPT-6 Luna Max — 65.09 ₽ — index 1092.0 — #50
+  - GPT-6 Luna Medium — 65.09 ₽ — index 1049.5 — #62
+  - GPT-6 Luna Low — 65.09 ₽ — index 1013.3 — #67
 
 - **medium** — Empty — cheapest over budget: GPT-6.1 Terra 650.88 ₽
 
@@ -72,11 +71,11 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 ### DeepSeek
 
-- **fast** — DeepSeek V4.1 Flash Max — 53.15 ₽ — index 1101.3 — #35
+- **fast** — DeepSeek V4.1 Flash Max — 53.15 ₽ — index 1153.6 — #30
 
 - **medium** — Empty — no ranked model under 500
 
-- **heavy** — DeepSeek V4 Pro 0813 High — 387.27 ₽ — index 1073.4 — #49
+- **heavy** — Empty — no ranked model under 1000
 
 
 ### Kimi
@@ -85,12 +84,12 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 - **medium** — Empty — cheapest over budget: Kimi K3 1723.74 ₽
 
-- **heavy** — Kimi K3.1 Pro Max — 878.68 ₽ — index 1145.8 — #25
+- **heavy** — Kimi K3.1 Pro Max — 878.68 ₽ — index 1155.8 — #29
 
 
 ### Meta
 
-- **fast** — Muse Ember Max — 65.09 ₽ — index 1096.0 — #40
+- **fast** — Empty — no ranked model under 500
 
 - **medium** — Empty — cheapest over budget: Muse Spark 1.3 596.64 ₽
 
@@ -99,45 +98,45 @@ A cell is filled by the **best Agent Arena Index rank of the right class at or b
 
 ### Qwen
 
-- **fast** — Qwen3.8 Flash — 67.26 ₽ — index 1038.2 — #59
+- **fast** — Qwen3.8 Flash — 67.26 ₽ — index 1055.6 — #60
 
-- **medium** — Qwen4 35B A3B — 25.51 ₽ — index 1086.5 — #46
-  - Qwen3.8 27B — 186.04 ₽ — index 1030.7 — #60
-  - Qwen3.7 Plus — 216.96 ₽ — index 992.8 — #66
+- **medium** — Qwen4 35B A3B — 25.51 ₽ — index 1090.4 — #52
+  - Qwen3.8 27B — 186.04 ₽ — index 1037.2 — #65
+  - Qwen3.7 Plus — 216.96 ₽ — index 962.5 — #74
 
-- **heavy** — Qwen4 Max xHigh — 618.33 ₽ — index 1170.9 — #22
-  - Qwen3.8 Max (0902) — 867.84 ₽ — index 1087.8 — #44
-  - Qwen3.7 Max — 640.03 ₽ — index 994.9 — #65
+- **heavy** — Qwen4 Max xHigh — 618.33 ₽ — index 1166.0 — #28
+  - Qwen3.8 Max (0902) — 867.84 ₽ — index 1100.0 — #46
+  - Qwen3.7 Max — 640.03 ₽ — index 966.8 — #72
 
 
 ### GLM
 
-- **fast** — GLM 5.3 Flash — 34.32 ₽ — index 1047.5 — #55
+- **fast** — GLM 5.3 Flash — 34.32 ₽ — index 1069.3 — #57
 
 - **medium** — Empty — no ranked model under 500
 
-- **heavy** — GLM 5.4 Max — 629.18 ₽ — index 1130.1 — #27
-  - GLM 5.3 Max — 211.07 ₽ — index 1095.5 — #41
-  - GLM 5.2 Max — 256.28 ₽ — index 1086.7 — #45
+- **heavy** — GLM 5.4 Max — 629.18 ₽ — index 1132.2 — #34
+  - GLM 5.3 Max — 211.07 ₽ — index 1101.7 — #45
+  - GLM 5.2 Max — 256.28 ₽ — index 1079.5 — #55
 
 
 ### Google
 
-- **fast** — Gemini 3.8 Flash High — 488.16 ₽ — index 1119.6 — #28
-  - Gemini 3.7 Flash High — 488.16 ₽ — index 1059.6 — #53
+- **fast** — Gemini 3.8 Flash High — 488.16 ₽ — index 1105.5 — #40
+  - Gemini 3.7 Flash High — 488.16 ₽ — index 1051.3 — #61
 
 - **medium** — Empty — no ranked model under 500
 
-- **heavy** — Gemini 4 Hydrogen xHigh — 976.32 ₽ — index 1261.6 — #9
-  - ⚠ Over cap: Gemini 4 Neon 1952.63 (#3) ranks better than this pick but exceeds the heavy ceiling of 1000 ₽
+- **heavy** — Gemini 4 Hydrogen xHigh — 976.32 ₽ — index 1264.8 — #12
+  - ⚠ Over cap: Gemini 4 Neon 1952.63 (#6) ranks better than this pick but exceeds the heavy ceiling of 1000 ₽
 
 
 ### MiniMax
 
-- **fast** — MiniMax M3.1 Flash — 74.04 ₽ — index 1043.2 — #56
+- **fast** — MiniMax M3.1 Flash — 74.04 ₽ — index 1045.0 — #64
 
-- **medium** — MiniMax M4 — 423.07 ₽ — index 1193.5 — #17
-  - MiniMax M3 — 149.70 ₽ — index 970.0 — #70
+- **medium** — MiniMax M4 — 423.07 ₽ — index 1214.4 — #22
+  - MiniMax M3 — 149.70 ₽ — index 953.2 — #75
 
 - **heavy** — Empty — no ranked model under 1000
 
@@ -167,6 +166,7 @@ Models within their tier's cap (fast 500.00, medium 500.00, heavy 1000.00 ₽) w
 - deepseek/deepseek-v4-flash-0731 — 28.64 ₽ — DeepSeek V4 Flash 0731 — tier fast
 - deepseek/deepseek-v4-flash-vision-exp — 93.55 ₽ — DeepSeek V4 Flash Vision Exp — tier fast
 - deepseek/deepseek-v4-pro — 363.94 ₽ — DeepSeek V4 Pro 0423 — tier heavy
+- deepseek/deepseek-v4-pro-0813 — 387.27 ₽ — DeepSeek V4 Pro 0813 — tier heavy
 - deepseek/deepseek-v4.1-flash-1017 — 44.80 ₽ — DeepSeek V4.1 Flash 1017 — tier fast
 - deepseek/deepseek-v4.1-flash-1214 — 38.73 ₽ — DeepSeek V4.1 Flash 1214 — tier fast
 - z-ai/glm-4.5-air — 108.48 ₽ — GLM 4.5 Air — tier heavy
@@ -202,6 +202,7 @@ Models within their tier's cap (fast 500.00, medium 500.00, heavy 1000.00 ₽) w
 - meta-llama/llama-4-maverick — 146.45 ₽ — Llama 4 Maverick — tier medium
 - meta-llama/llama-4-scout — 43.39 ₽ — Llama 4 Scout — tier medium
 - meta-llama/llama-guard-4-12b — 39.05 ₽ — Llama Guard 4 12B — tier medium
+- meta/muse-ember — 65.09 ₽ — Muse Ember — tier fast
 - meta/muse-ember-1.1 — 45.56 ₽ — Muse Ember 1.1 — tier fast
 - meta/muse-glimmer-1.5 — 162.72 ₽ — Muse Glimmer 1.5 — tier medium
 - meta/muse-glimmer-30b — 162.72 ₽ — Muse Glimmer 30B — tier medium
@@ -212,6 +213,7 @@ Models within their tier's cap (fast 500.00, medium 500.00, heavy 1000.00 ₽) w
 - openai/gpt-4o-mini-2024-07-18 — 81.36 ₽ — GPT-4o-mini (2024-07-18) — tier fast
 - openai/gpt-5.1-codex-mini — 244.08 ₽ — GPT-5.1-Codex-Mini — tier fast
 - openai/gpt-5.4-nano — 165.16 ₽ — GPT-5.4 Nano — tier fast
+- openai/gpt-5.6-luna — 151.87 ₽ — GPT-5.6 Luna — tier fast
 - openai/gpt-5.6-luna-pro — 151.87 ₽ — GPT-5.6 Luna Pro — tier fast
 - openai/gpt-6-luna-pro — 65.09 ₽ — GPT-6 Luna Pro — tier fast
 - openai/gpt-oss-120b — 22.46 ₽ — gpt-oss-120b — tier medium
@@ -258,12 +260,23 @@ Models within their tier's cap (fast 500.00, medium 500.00, heavy 1000.00 ₽) w
 
 Ranked by arena.ai but absent from the RouterAI catalogue, so they have no price and can never fill a cell:
 
-- MiMo-V2.5-Pro — #71 — index 965.6
-- Spark-X2.6 — #72 — index 942.4
+- GPT-6.3 Astra (Max) — #2 — index 1395.2
+- Claude Opus 5.6 (High) — #4 — index 1367.5
+- Claude Sonnet 5.6 (Max) — #5 — index 1344.1
+- GPT-6.3 Astra (Medium) — #8 — index 1312.2
+- Gemini Helium (xHigh) — #11 — index 1283.0
+- Kimi K3.2 Flash (Max) — #20 — index 1224.2
+- Mistral 5 Flash (max) — #31 — index 1149.8
+- Hy4.1 Flash (High) — #39 — index 1106.0
+- Muse Ember 1.0 (Max) — #41 — index 1102.9
+- Muse Ember 1.1 (Max) — #49 — index 1092.3
+- Mistral 5 Nano (max) — #54 — index 1084.7
+- Hy4 Flash — #59 — index 1057.4
+- Spark-X2.6 — #76 — index 936.0
 
 ## Notes
 
-- heavy / Google — Over cap: Gemini 4 Neon 1952.63 (#3) ranks better than this pick but exceeds the heavy ceiling of 1000 ₽
+- heavy / Google — Over cap: Gemini 4 Neon 1952.63 (#6) ranks better than this pick but exceeds the heavy ceiling of 1000 ₽
 
 ## Charts
 
@@ -343,34 +356,34 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 
 | Tier | Vendor | Source | Resolved id | Model | ₽ sum | Arena board | Arena rank |
 |---|---|---|---|---|---|---|---|
-| fast | Anthropic | heuristic | anthropic/claude-haiku-5.5 | Claude Haiku 5.5 | 65.09 | agentic | 34 |
-| fast | OpenAI | heuristic | openai/gpt-6-luna | GPT-6 Luna | 65.09 | agentic | 38 |
-| fast | DeepSeek | heuristic | deepseek/deepseek-v4.1-flash | DeepSeek V4.1 Flash | 53.15 | agentic | 35 |
+| fast | Anthropic | heuristic | anthropic/claude-haiku-5.5 | Claude Haiku 5.5 | 65.09 | agentic | 37 |
+| fast | OpenAI | heuristic | openai/gpt-6-luna | GPT-6 Luna | 65.09 | agentic | 50 |
+| fast | DeepSeek | heuristic | deepseek/deepseek-v4.1-flash | DeepSeek V4.1 Flash | 53.15 | agentic | 30 |
 | fast | Kimi | empty | — | — | — | — | — |
-| fast | Meta | heuristic | meta/muse-ember | Muse Ember | 65.09 | agentic | 40 |
-| fast | Qwen | heuristic | qwen/qwen3.8-flash | Qwen3.8 Flash | 67.26 | agentic | 59 |
-| fast | GLM | heuristic | z-ai/glm-5.3-flash | GLM 5.3 Flash | 34.32 | agentic | 55 |
-| fast | Google | heuristic | google/gemini-3.8-flash | Gemini 3.8 Flash | 488.16 | agentic | 28 |
-| fast | MiniMax | heuristic | minimax/minimax-m3.1-flash | MiniMax M3.1 Flash | 74.04 | agentic | 56 |
+| fast | Meta | empty | — | — | — | — | — |
+| fast | Qwen | heuristic | qwen/qwen3.8-flash | Qwen3.8 Flash | 67.26 | agentic | 60 |
+| fast | GLM | heuristic | z-ai/glm-5.3-flash | GLM 5.3 Flash | 34.32 | agentic | 57 |
+| fast | Google | heuristic | google/gemini-3.8-flash | Gemini 3.8 Flash | 488.16 | agentic | 40 |
+| fast | MiniMax | heuristic | minimax/minimax-m3.1-flash | MiniMax M3.1 Flash | 74.04 | agentic | 64 |
 | fast | xAI | empty | — | — | — | — | — |
 | medium | Anthropic | empty | — | — | — | — | — |
 | medium | OpenAI | empty | — | — | — | — | — |
 | medium | DeepSeek | empty | — | — | — | — | — |
 | medium | Kimi | empty | — | — | — | — | — |
 | medium | Meta | empty | — | — | — | — | — |
-| medium | Qwen | heuristic | qwen/qwen4-35b-a3b | Qwen4 35B A3B | 25.51 | agentic | 46 |
+| medium | Qwen | heuristic | qwen/qwen4-35b-a3b | Qwen4 35B A3B | 25.51 | agentic | 52 |
 | medium | GLM | empty | — | — | — | — | — |
 | medium | Google | empty | — | — | — | — | — |
-| medium | MiniMax | heuristic | minimax/minimax-m4 | MiniMax M4 | 423.07 | agentic | 17 |
+| medium | MiniMax | heuristic | minimax/minimax-m4 | MiniMax M4 | 423.07 | agentic | 22 |
 | medium | xAI | empty | — | — | — | — | — |
 | heavy | Anthropic | empty | — | — | — | — | — |
 | heavy | OpenAI | empty | — | — | — | — | — |
-| heavy | DeepSeek | heuristic | deepseek/deepseek-v4-pro-0813 | DeepSeek V4 Pro 0813 | 387.27 | agentic | 49 |
-| heavy | Kimi | heuristic | moonshotai/kimi-k3.1-pro | Kimi K3.1 Pro | 878.68 | agentic | 25 |
+| heavy | DeepSeek | empty | — | — | — | — | — |
+| heavy | Kimi | heuristic | moonshotai/kimi-k3.1-pro | Kimi K3.1 Pro | 878.68 | agentic | 29 |
 | heavy | Meta | empty | — | — | — | — | — |
-| heavy | Qwen | heuristic | qwen/qwen4-max | Qwen4 Max | 618.33 | agentic | 22 |
-| heavy | GLM | heuristic | z-ai/glm-5.4 | GLM 5.4 | 629.18 | agentic | 27 |
-| heavy | Google | heuristic | google/gemini-4-hydrogen | Gemini 4 Hydrogen | 976.32 | agentic | 9 |
+| heavy | Qwen | heuristic | qwen/qwen4-max | Qwen4 Max | 618.33 | agentic | 28 |
+| heavy | GLM | heuristic | z-ai/glm-5.4 | GLM 5.4 | 629.18 | agentic | 34 |
+| heavy | Google | heuristic | google/gemini-4-hydrogen | Gemini 4 Hydrogen | 976.32 | agentic | 12 |
 | heavy | MiniMax | empty | — | — | — | — | — |
 | heavy | xAI | empty | — | — | — | — | — |
 
@@ -470,8 +483,8 @@ Every matrix cell with its source: `heuristic` (newest Arena-ranked model of the
 
 - Chat models stored: 311
 - Models selected (preset or matrix): 17
-- Cells filled: 15 / 30
-- Cells empty: 15
+- Cells filled: 13 / 30
+- Cells empty: 17
 - Unresolved overrides: 0
 - Distinct snapshot days on record: 9
 
@@ -479,9 +492,9 @@ Gaps — no model of that class under that tier's cap (fast 500.00, medium 500.0
 
 - Anthropic: no medium, heavy
 - OpenAI: no medium, heavy
-- DeepSeek: no medium
+- DeepSeek: no medium, heavy
 - Kimi: no fast, medium
-- Meta: no medium, heavy
+- Meta: no fast, medium, heavy
 - GLM: no medium
 - Google: no medium
 - MiniMax: no heavy

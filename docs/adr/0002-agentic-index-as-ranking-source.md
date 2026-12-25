@@ -46,9 +46,10 @@ eligibility — there is no fallback, and an empty cell is the honest answer.
   no alternative can outrank it, so `alt_margin` (10 index points) no longer gates
   a flag; the flag was repurposed to name the better-ranked contender the ceiling
   blocked.
-- **The metric is an index, not Elo.** `avgScore` maps linearly
-  (`index = 1100 + 1000 × avgScore`, verified against every rendered row of the
-  2026-12-04 board), so the chart's axis is labelled with the index and a
+- **The metric is an index, not Elo.** The payload carries an explicit
+  `indexScore` alongside `avgScore`, which maps linearly
+  (`index = 1000 + 1000 × avgScore`, verified on every row of the 2026-12-23
+  board — see Amendment), so the chart's axis is labelled with the index and a
   hard-coded "+10 Elo" comparison would have been meaningless.
 - **Fetching is out-of-band.** arena.ai refuses plain HTTP (403 for every
   User-Agent) and its `robots.txt` disallows `/api/` and `/nextjs-api/` while
@@ -59,3 +60,14 @@ eligibility — there is no fallback, and an empty cell is the honest answer.
 - **Staleness is explicit.** A snapshot older than `stale_after_days` (28) prints a
   banner in the report and on no silent path, because a stale index is
   indistinguishable from a wrong one.
+
+## Amendment (2026-12-25)
+
+The index basis was corrected from base 1100 to base 1000. The live RSC payload
+carries a per-contender `indexScore`, and on the 2026-12-23 board (82 rows)
+`indexScore = 1000 + 1000 × avgScore` (e.g. DeepSeek-V4.1-Flash-20261214 (Max)
+1153.63 → 1153.6, Claude Fable 5.2 1447.58 → 1447.6). `arena_import.py` now reads
+`indexScore` as the primary source and falls back to `1000 + 1000 × avgScore`
+when it is absent. Stored indexes imported before this date were +100 too high;
+historical reports keep their old numbers. The "index, not Elo" conclusion and
+the ranking semantics are unchanged.
